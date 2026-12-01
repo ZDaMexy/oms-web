@@ -25,7 +25,7 @@
 | 当前可写缓存 / 日志 | `/var/cache/oms-web/717be961dde9-7b67b8e7ce7c/production-r1`，bootstrap 和 storage 私有，PHP 日志沿原位置 |
 | 实际 OMS 路由 | 宝塔 `39.105.55.78.conf` 与 `extension/39.105.55.78/oms-ir.conf` 配对；共享 Nginx、个人站、证书、ACME规则保留 |
 
-上述 Web / Backend 是运行提交，文档HEAD、历史取证和外置检查工具各自记录。客户端现行原生服务完整来源取[2026-10-11配套](client-native-services-20261011.md#2026-10-12客户端页面纠正)，直接登录与待交仍沿原来源；下方2026-10-10接线为原提交历史。旧ppy API为空 / 总开关false，用户从F工作区VS Code非调试验收，未生成Windows发行、publish或安装副本。
+上述 Web / Backend 是运行提交，文档 HEAD、历史取证和外置检查工具各自记录。客户端当前模式、谱面来源与排行范围取[原生服务合同](../../../oms-server/dev_bridge_md/doc_md/mainline/client-native-services.md)，10 月 11 日服务配套取[当时发布](client-native-services-20261011.md)。直接登录与待交沿各自来源。旧 ppy API 为空且总开关为 false，开发客户端从 F 工作区用 VS Code 非调试验收。Windows 发行按下载页的公开版本读取。
 
 线上插件为 beatoraja 0.8.8／0.8.9、LR2oraja build11611350155、ED v0.4.0、OpenLR2 v260915 x86／x64。0.8.9 使用独立固定适配器，已核真实宿主子进程和隔离合成成绩。真实游玩、原生界面和玩法矩阵按[验收说明](../../../oms-server/oms-backend/adapters/ACCEPTANCE.md)登记。
 
@@ -152,7 +152,7 @@ HTTP / PHP通过真实请求触发；不新增后台扫描、聊天、presence�
 3. `/account` 使用原OMS账号，检查我的记录、真实公开个人页、密钥一次展示 / 归属 / 撤销。不要提交密码或token作反馈；旧LR2IR同名账号不认领为OMS。
 4. `/ir` 先选难度表和表内难度，按字母 / 表内搜索找到曲目，再进入该单曲MD5榜；段位组合或缺失MD5只跳原表。按谱面选一个 / 多个 / 全部 / 空来源，比较分数、独立灯、人数、全局名次及跨页；参考混榜后主动收窄到真实存在的同条件。OMS原账号入口、个人页及选歌 / 本人记录中的实际谱面入口与网页同谱同范围对照。
 5. 用户在VS Code非调试启动F:\zdamexy-workspace\oms，按上方固定 OMSIR 来源在原窗口直接注册 / 登录，手动完整保存新局；匿名可主动查具体谱面公开榜，退出停止新局归属捕捉。断网、重启、原账号重登及旧官方origin待交补交核UUID不重造、归属不变，其他origin凭据 / 待交不转移。旧osu! API地址空 / 在线false保持。先导P先验OMS＋全量公开历史＋ED7K，再继续指定beatoraja / LR2oraja / ED / OpenLR2版本与完整玩法 / 架构矩阵，实际交分和宿主原生读榜逐格留证。
-6. 在同一开发工作区从独立新闻、帮助、玩家排行、个人页与谱面入口操作，按[当前原生合同](../../../oms-server/dev_bridge_md/doc_md/mainline/client-native-services.md#页面与导航)核真正原生页面 / 选中状态、排行→个人→原MD5谱面→榜或下载→返回。单一谱面列表先选 BMS / osu!mania；BMS 仅 Ginger Rush / 616，osu!mania 仅 Sayobot，切回 BMS 恢复上次来源；首次模式加载中关闭后旧页不再弹出，OMS 不作为客户端目录来源；只显示来源支持的搜索 / 筛选，在用户正常OMS窗口对照lazer，检查普通 / 大卡的实际排布、固定字号、长名 / 展开可读性和实际键型，跨顶部页、关闭重开及慢读取中切走后恢复各来源条件 / 阅读位置。Web 与桌面分别登录，网页分享和未知字段保持原边界。
+6. 按 `client-native-service-pages` 的[当前原生合同](../../../oms-server/dev_bridge_md/doc_md/mainline/client-native-services.md#页面与导航)在同一开发工作区检查新闻、帮助、玩家排行、个人页和谱面列表。走一遍排行→个人→原 MD5 谱面→榜或下载→返回，核对网页分享的实际谱面与键型。依次切换 osu!mania、BMS (5K)、BMS (7K)、BMS (14K) 和 PMS (9K)，检查 Ginger Rush / 616 与 Sayobot 的所属模式、已知与待确认的键数，以及同模式和来源组合的阅读恢复。首轮加载中关闭再重开，核对页面与最终选择一致。在正常 OMS 窗口检查普通 / 大卡、固定字号与长名可读性。排行入口同时核对空谱的模式默认与 PMS、历史 BMS 9K 的实际榜。网页与桌面分别登录。
 7. 使用自己的真实社区内容，分别核网页与端内发帖 / 回复、本人编辑 / 删除及他人权限。端内检查长正文、换行、IME / 剪贴板 / 焦点与 DPI；失败或丢响应后重试原正文 / UUID，切账号或关闭页面仍保留原作者草稿。只有明确建立新提交才换正文或归属，核同一帖 / 回复没有重复创建；具体合同取[社区草稿](../../../oms-server/dev_bridge_md/doc_md/mainline/client-native-services.md#社区桌面认证与草稿)。
 8. 对照网页新闻摘要 / 完整正文与端内文章、帮助段落 / 站内锚点，检查实际同源链接进入原生页，外部链接由主动操作打开。内容变更后的普通刷新与缓存读取沿[新闻维护](#新闻与内容维护)，软件 ETag / 304 结果不代签真实点击、阅读或输入体验。反馈注明所用开发源码或公开发行及操作时间；本节验收不生成 Windows 发行包。
 
