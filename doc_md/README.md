@@ -4,7 +4,7 @@
 
 - [玩家范围与状态](../OMS.md)：现生产与隔离本地工作区分别说明。
 - [线上维护、备份与真人验收](production-maintenance.md)：当前准确来源、日备份 / F 外取、同库回退及 P→C 路径。
-- [客户端与网站接线](production-maintenance.md)：2026-10-10 固定 OMSIR / 直接登录来源、沿用的网页参数及当前操作边界。
+- [客户端与网站接线](production-maintenance.md)：固定 OMSIR、直接登录来源和网页参数。[真人验收](production-maintenance.md#真人验收)列出五模式的谱源、列表恢复及榜单范围。
 - [新闻维护](production-maintenance.md#新闻与内容维护)：当前内容文件和实际页面消费者。
 - [本地使用与恢复](local-use-and-recovery.md)：隔离工作区启动停止、当次两轮恢复与旧设计保全。
 - [跨项目权威计划](../../../oms-server/dev_bridge_md/doc_md/mainline/dev-plan.md)：统一产品阶段。
