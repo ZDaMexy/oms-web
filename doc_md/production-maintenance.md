@@ -162,7 +162,7 @@ HTTP / PHP通过真实请求触发；不新增后台扫描、聊天、presence�
 ## 真人验收
 
 1. 普通浏览器打开首页并正常刷新，核新闻、菜单、桌面 / 窄屏，再到 `/download` 与 `/help` 按步骤进入游戏。公开发行仍为页面明确标注的20260626，开发工作区IR不冒充已发行能力。
-2. 从普通浏览器访问 `/beatmapsets?ruleset=bms`，核对 Ginger Rush / 616 的可用来源和推荐，手动选源并记下所选难度的 MD5。由网页原站入口下载，把原包交给正常 OMS 窗口，对照首次打开的原难度。mania 采用网页所选的 Sayobot sid / bid 对照桌面原谱。12 月 10 日已验端内首次下载后精确打开与两曲 Autoplay 结算、Ginger 55 MB 原包和 Sayobot 原生 / 混合包入库；当日 616 网关返回 502，开发版找谱页面提供手动换源。样本和验证方式取[原生合同](../../../oms-server/dev_bridge_md/doc_md/mainline/client-native-services.md#验证与未签收范围)。Windows 候选与公开下载分别查[客户端 P1-F](../../../oms/doc_md/subline/P1-F/DEVELOPMENT_STATUS.md)。
+2. 从普通浏览器访问 `/beatmapsets?ruleset=bms`，核对 Ginger Rush / 616 的可用来源和推荐，手动选源并记下所选难度的 MD5。由网页原站入口下载，把原包交给正常 OMS 窗口，对照首次打开的原难度。mania 采用网页所选的 Sayobot sid / bid 对照桌面原谱。12 月 10 日已验端内两张 Ginger 原谱与首跑所选 Sayobot 原生 mania 的首次下载、精确打开和整曲 Autoplay 结算，也验证了 Ginger 55 MB 原包和 Sayobot 混合包入库；当日 616 网关返回 502，开发版找谱页面提供手动换源。样本和验证方式取[原生合同](../../../oms-server/dev_bridge_md/doc_md/mainline/client-native-services.md#验证与未签收范围)。Windows 候选与公开下载分别查[客户端 P1-F](../../../oms/doc_md/subline/P1-F/DEVELOPMENT_STATUS.md)。
 3. `/account` 使用原OMS账号，检查我的记录、真实公开个人页、密钥一次展示 / 归属 / 撤销。不要提交密码或token作反馈；旧LR2IR同名账号不认领为OMS。
 4. `/ir` 先选难度表和表内难度，按字母 / 表内搜索找到曲目，再进入该单曲MD5榜；段位组合或缺失MD5只跳原表。按谱面选一个 / 多个 / 全部 / 空来源，比较分数、独立灯、人数、全局名次及跨页；参考混榜后主动收窄到真实存在的同条件。OMS原账号入口、个人页及选歌 / 本人记录中的实际谱面入口与网页同谱同范围对照。
 5. 用户在VS Code非调试启动F:\zdamexy-workspace\oms，按上方固定 OMSIR 来源在原窗口直接注册 / 登录，手动完整保存新局；匿名可主动查具体谱面公开榜，退出停止新局归属捕捉。断网、重启、原账号重登及旧官方origin待交补交核UUID不重造、归属不变，其他origin凭据 / 待交不转移。旧osu! API地址空 / 在线false保持。先导P先验OMS＋全量公开历史＋ED7K，再继续指定beatoraja / LR2oraja / ED / OpenLR2版本与完整玩法 / 架构矩阵，实际交分和宿主原生读榜逐格留证。
