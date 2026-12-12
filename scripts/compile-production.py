@@ -4,12 +4,15 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from build_inputs import committed_hashes, tracked_inputs
 
 root = Path(__file__).resolve().parent.parent
-paths = ('resources/js', 'resources/css', 'resources/fonts', 'package.json', 'package-lock.json', 'webpack.config.js', 'tsconfig.json', '.node-version')
-names = subprocess.check_output(['git', '-C', str(root), 'ls-files', '-z', '--', *paths]).decode().split('\0')
+
+
 def inputs():
-    return {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in names if name}
+    return {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in tracked_inputs(root)}
+
+
 before = inputs()
 existing = '--record-existing' in sys.argv
 target = root / 'artifacts/production/compiled-inputs.json'
@@ -20,15 +23,9 @@ if existing:
 else:
     with (root / 'artifacts/production/compiled-build.log').open('x') as output:
         subprocess.run(['npm', 'run', 'prod'], cwd=root, stdout=output, stderr=subprocess.STDOUT, check=True)
-assert before == inputs(), 'Build inputs changed while compiling'
-source = {}
-for name in before:
-    # Git text conversion accounts for the Windows checkout's CRLF. Record both
-    # actual build bytes and canonical source bytes instead of equating them.
-    working_blob = subprocess.check_output(['git', '-C', str(root), 'hash-object', '--path=' + name, str(root / name)]).strip()
-    committed_blob = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD:' + name]).strip()
-    assert working_blob == committed_blob, name
-    source[name] = hashlib.sha256(subprocess.check_output(['git', '-C', str(root), 'show', 'HEAD:' + name])).hexdigest()
+if before != inputs():
+    raise ValueError('Build inputs changed while compiling')
+source = committed_hashes(root, before, verify_checkout=True)
 assets = {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted((root / 'public/assets').rglob('*')) if path.is_file()}
 if existing:
     assert assets == previous['assets']

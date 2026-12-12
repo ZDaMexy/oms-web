@@ -40,6 +40,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=1024
         shell: bash
         run: |
+          python3 -B -m unittest discover -s scripts -p 'test_*.py'
           composer install --no-dev --prefer-dist --no-progress
           npm ci --no-fund --no-audit
           npm run typecheck

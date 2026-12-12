@@ -10,6 +10,7 @@ import runpy
 from pathlib import Path, PurePosixPath
 import subprocess
 import tarfile
+from build_inputs import BUILD_PATHS, committed_hashes
 from php_runtime import RUNTIME_ARCHIVE, file_sha256, inspect_runtime
 
 WEB = Path(__file__).resolve().parent.parent
@@ -22,8 +23,8 @@ LEGACY_SHA = 'b2bc5c490b5f2e6bddb72bb4cdb35ab0b7412507d4ae8b9ac8bc3cd59b78e62b'
 def git(repo, *args):
     return subprocess.check_output(['git', '-C', str(repo), *args])
 
-def archive_files(repo, *paths):
-    with tarfile.open(fileobj=io.BytesIO(git(repo, 'archive', '--format=tar', 'HEAD', '--', *paths))) as archive:
+def archive_files(repo, revision, *paths):
+    with tarfile.open(fileobj=io.BytesIO(git(repo, 'archive', '--format=tar', revision, '--', *paths))) as archive:
         result = {}
         for entry in archive:
             if entry.isdir():
@@ -43,6 +44,16 @@ def tar_bytes(files):
                 archive.addfile(entry, io.BytesIO(data))
     return out.getvalue()
 
+def checked_build(web, revision):
+    raw = (web / 'artifacts/production/compiled-inputs.json').read_bytes()
+    receipt = json.loads(raw)
+    if receipt.get('passed') is not True:
+        raise ValueError('A successful front-end build is required')
+    if committed_hashes(web, receipt['inputs'], revision=revision) != receipt['inputs']:
+        raise ValueError('The published commit differs from the compiled front-end sources')
+    return receipt['assets'], hashlib.sha256(raw).hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', type=Path, required=True)
@@ -51,22 +62,15 @@ def main():
     args = parser.parse_args()
     heads = {name: git(repo, 'rev-parse', 'HEAD').decode().strip() for name, repo in [('backend', BACKEND), ('website', WEB), ('client', CLIENT)]}
     web_paths = ('app', 'config', 'routes', 'bootstrap', 'resources/views', 'resources/lang', 'resources/oms', 'public', 'deploy', 'artisan', 'composer.json', 'composer.lock', 'LICENCE')
-    build_paths = ('resources/js', 'resources/css', 'resources/fonts', 'package.json', 'package-lock.json', 'webpack.config.js', 'tsconfig.json', '.node-version')
-    if git(WEB, 'status', '--porcelain', '--untracked-files=no', '--', *web_paths) or git(WEB, 'status', '--porcelain', '--', *build_paths):
+    if git(WEB, 'status', '--porcelain', '--untracked-files=no', '--', *web_paths) or git(WEB, 'status', '--porcelain', '--', *BUILD_PATHS):
         raise ValueError('Commit the reviewed native runtime and publisher before exporting')
-    build_receipt = json.loads((WEB / 'artifacts/production/compiled-inputs.json').read_text())
-    assert set(build_receipt['inputs']) == set(git(WEB, 'ls-files', '--', *build_paths).decode().splitlines())
-    assert set(build_receipt['assets']) == {path.relative_to(WEB).as_posix() for path in (WEB / 'public/assets').rglob('*') if path.is_file()}
-    for name, checksum in build_receipt['inputs'].items():
-        assert hashlib.sha256(git(WEB, 'show', 'HEAD:' + name)).hexdigest() == checksum, name
-    for name, checksum in build_receipt['assets'].items():
-        assert hashlib.sha256((WEB / name).read_bytes()).hexdigest() == checksum, name
-    tree = ast.parse(git(BACKEND, 'show', 'HEAD:scripts/build_release.py'))
+    compiled_assets, receipt_sha = checked_build(WEB, heads['website'])
+    tree = ast.parse(git(BACKEND, 'show', heads['backend'] + ':scripts/build_release.py'))
     backend_paths = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'BACKEND_FILES' for t in node.targets))
     if git(BACKEND, 'status', '--porcelain', '--', *backend_paths):
         raise ValueError('Uncommitted backend runtime changes cannot be published')
-    files = {'backend/' + name: data for name, data in archive_files(BACKEND, *backend_paths).items()}
-    files.update({'web/' + name: data for name, data in archive_files(WEB, *web_paths).items() if not name.startswith(('bootstrap/cache/', 'public/assets/'))})
+    files = {'backend/' + name: data for name, data in archive_files(BACKEND, heads['backend'], *backend_paths).items()}
+    files.update({'web/' + name: data for name, data in archive_files(WEB, heads['website'], *web_paths).items() if not name.startswith(('bootstrap/cache/', 'public/assets/'))})
     for prefix in ('vendor', 'public/assets'):
         root = WEB / prefix
         for path in sorted(root.rglob('*')):
@@ -80,6 +84,10 @@ def main():
                 if name.startswith('vendor/bin/'):
                     continue
                 files['web/' + name] = path.read_bytes()
+    # Verify the actual bytes being packed, including the full set of retained asset names.
+    assets = {name[4:]: hashlib.sha256(data).hexdigest() for name, data in files.items() if name.startswith('web/public/assets/')}
+    if assets != compiled_assets:
+        raise ValueError('Production assets differ from the successful front-end build')
     assert file_sha256(LEGACY) == LEGACY_SHA
     with tarfile.open(LEGACY) as old:
         old_manifest = json.load(old.extractfile('release.json'))
@@ -101,7 +109,7 @@ def main():
     supplemental = {row['target']: row['backend_commit'] for row in extra_items}
     # Corresponding source has all committed web inputs, locks, licences and
     # exact backend inputs. Never include developer caches, env files or data.
-    sources = {'web/' + name: data for name, data in archive_files(WEB).items()}
+    sources = {'web/' + name: data for name, data in archive_files(WEB, heads['website']).items()}
     sources.update({name: data for name, data in files.items() if name.startswith('backend/')})
     for row in extra_items:
         for input_ in row['source_files']:
@@ -119,7 +127,7 @@ def main():
         'public_archive': old_manifest['public_archive'],
         'adapter_source': {'backend_commit': old_manifest['backend_commit'], 'original_release': old_manifest['release_id'], 'original_package_sha256': LEGACY_SHA, 'artifacts_rebuilt': False, 'supplemental': supplemental},
         'php_runtime': php_runtime,
-        'compiled_input_sha256': hashlib.sha256((WEB / 'artifacts/production/compiled-inputs.json').read_bytes()).hexdigest(),
+        'compiled_input_sha256': receipt_sha,
         'created_at': datetime.now(timezone.utc).isoformat(),
         'files_manifest': {'path': 'runtime-files.json', 'sha256': hashlib.sha256(file_map).hexdigest(), 'bytes': len(file_map), 'count': len(files)},
     }
