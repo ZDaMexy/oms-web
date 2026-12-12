@@ -33,7 +33,9 @@ wsl -d oms-web-dev --cd /mnt/f/zdamexy-workspace/websites/oms-web -- php85 scrip
 | 本地 API / 目录 worker | `127.0.0.1:8081` / `127.0.0.1:8082`，只使用本任务测试库 |
 | 活跃测试数据 | 网站 `.dev-cache/local-runtime/live.db`；账号、OMS UUID 记录、外部最佳状态与社区写入都在此库 |
 | 公开历史 | 固定只读引用 `F:/zdamexy-workspace/oms/artifacts/oms-ir-multisource-20261004/archive/lr2ir-public-v1.db` |
-| 日志 / 检查证据 | 网站 `artifacts/`；临时状态和缓存在 `.dev-cache/` |
+| 日志 / 检查证据 | 网站 `artifacts/`，包括[本地恢复快照](#本地快照与两次空目录恢复)。`.dev-cache/` 也有运行数据和独立检查记录 |
+
+清理空间时按用途逐项核对。[本地启动](../scripts/local-runtime.sh)需要 `.dev-cache/wsl`、`.dev-cache/backend-venv`、`.dev-cache/local-runtime`、`vendor/`、`public/assets/` 和上表的只读投影。保留这些目录、恢复材料和检查记录。清理编译缓存可单独查看 `.dev-cache/temp/node-compile-cache`，其上级目录还保存验收脚本。`.dev-cache/npm-security-20261101` 保留依赖变更和构建证据。
 
 本地环境不访问 LR2IR 母库或其他私有数据库；只挂载已授权的完整公开投影。恢复包不复制该投影，恢复时仍需要原固定文件。读取范围和投影完整性由实际检查报告证明，不能用样例成绩或旧十万条合成容量结果代替。
 
@@ -90,9 +92,13 @@ wsl -d oms-web-dev --cd /mnt/f/zdamexy-workspace/websites/oms-web --exec env TMP
 wsl -d oms-web-dev --cd /mnt/f/zdamexy-workspace/websites/oms-web -- bash build.sh
 ```
 
-新 Git checkout 不含运行库、公开投影或适配器二进制，不能只 clone 后声称可启动。当前完整运行资源由 F 盘快照保全；重新取得适配器时，只放入 `versions.json` 指定的八个实际文件，核对来源、许可和 SHA，不换宿主版本。新系统环境、依赖更新或固定公开投影路径变化另行建恢复批次与证据，不复用旧成功标志。
+新检出的源码缺少运行库、公开投影和适配器二进制。按 F 盘对应批次的快照清单恢复文件与许可，再用 [verify-restored.py](../scripts/verify-restored.py) 核对 `versions.json` 列出的每个插件、下载响应和 SHA-256。
 
-运行环境或工具版本变更会使当前“同一现存 WSL”恢复不再成立，须重新建立并验证恢复方案。现脚本不负责安装 Alpine、PHP、Node、Python、Nginx 或系统库，也不是 Windows / WSL 重装备份。
+现有恢复脚本依赖原 WSL 环境，不安装 Alpine、PHP、Node、Python、Nginx 或系统库。更换系统环境、更新依赖或工具版本、变更公开投影路径时，须按新环境另建批次验证恢复。
+
+### 隔离站与线上插件版本
+
+2026-12-12 本地文件核对发现，`.dev-cache/local-runtime/legacy-ir/adapters/` 的 8 个文件是 5 个插件、2 份许可和 1 份清单。5 个插件的 SHA-256 均与本地清单一致。[帮助页](../resources/oms/help.json)还列出 beatoraja 0.8.9，已随 [11 月 26 日发布](beatoraja-089-20261126.md#生产发布)上线，现有隔离目录缺少该文件。恢复历史快照时保留原版本。验证新版下载时按[当前发布清单](production-maintenance.md#当前来源与运行位置)逐一比对帮助链接和实际文件，单独核对 0.8.9。本次未启动站点或重跑恢复。
 
 ## 真人验收路径
 
