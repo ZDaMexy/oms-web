@@ -101,7 +101,7 @@ wsl -d oms-web-dev --cd /mnt/f/zdamexy-workspace/websites/oms-web -- bash build.
 
 当前客户端操作采用[固定 OMSIR 来源](../../../oms-server/oms_client_bridge_md/doc_md/other/oms-ir-account-login-snapshot-20261010.md)与[共同接线合同](../../../oms-server/dev_bridge_md/doc_md/subline/oms-player-site/constraints.md#客户端与网页入口)：原账号窗口直接注册 / 登录，选歌或本人记录按实际谱面主动查榜，无地址、启用开关或保存连接；旧 osu! API endpoint 空 / 在线开关 false。固定官方 OMSIR 不连接本文的隔离本地 API，本地账号与密钥不能用于该客户端的生产对照。
 
-网页与真实 OMS 上传 / 读榜的两端验收按[线上真人路径](production-maintenance.md#真人验收)使用原 OMS 账号。同一 MD5、来源、条件、页码下，两端应显示一致的参考榜和同条件榜；账号切换不能接管旧待交内容或改变保存后的 UUID。客户端由用户通过 VS Code 非调试启动 `F:/zdamexy-workspace/oms`，不生成 Windows 发行包、`publish` 或额外安装副本。外部宿主真实交分、原生读榜与 P/C 沿原专项逐项留证，隔离本地网页或接口检查不代签。
+公开读榜可先在两端选取同一 MD5、来源、条件和页码，对照参考混榜和同条件榜。OMSIR 原账号现场验收按用户决定暂缓。恢复后，由用户通过 VS Code 非调试启动 `F:/zdamexy-workspace/oms`，按[线上真人路径](production-maintenance.md#真人验收)用原账号核对新局上传、切换账号和重新登录后的旧待交归属，以及保存后的 UUID。外部宿主真实交分、原生读榜与 P/C 各自留证。
 
 ## 本地快照与两次空目录恢复
 

@@ -134,7 +134,9 @@ HTTP / PHP通过真实请求触发；不新增后台扫描、聊天、presence�
 
 固定本地 timer 每日 04:15 CST 开始随机延迟至多 300 秒，`Persistent=true`。最近一对发布前后备份见 [12 月 10 日记录](#2026-12-10-原生完整榜发布)。实际触发时间取 systemd 当时状态。
 
-两个云 timer 的首次启用取分层归档记录。全备历史取[11 月 22 日只读复核](#2026-11-22-只读运行复核)及[11 月 19 日回读](#2026-11-19-依赖安全维护)。11 月 26 日和 11 月 24 日的发布包分别按[当前收据](beatoraja-089-20261126.md#生产发布)和[网页发布收据](site-design-20261124.md#生产发布)从 F 盘取用，云端以全备调度的实际收据为准。云端解密与异机重建各按其实际证据登记。云端不自动裁剪历史，恢复旧平铺总目录沿[分层定位规则](../../../oms-server/oms-backend/doc_md/other/netdisk-layout-20261017.md#路径与恢复引用)，实际操作和新 Linux 重建步骤取[全备说明](../../../oms-server/oms-backend/doc_md/other/full-backup-20261017.md#操作与恢复顺序)。本地每日快照的七天清理与云端保留分别执行。
+取用本机应用包时，现行包按[原生完整榜发布收据](#2026-12-10-原生完整榜发布)核对，直接回退包按[PMS 目录发布收据](#2026-12-10-pms-目录发布)核对。历史的 [11 月 26 日接入包](beatoraja-089-20261126.md#生产发布)和 [11 月 24 日网页包](site-design-20261124.md#生产发布)保留各自的 F 盘收据。
+
+云端全备目录取[11 月 22 日只读复核](#2026-11-22-只读运行复核)，对象密文回读取[11 月 19 日收据](#2026-11-19-依赖安全维护)。两个云 timer 的首次启用及旧平铺总目录位置见[分层归档](../../../oms-server/oms-backend/doc_md/other/netdisk-layout-20261017.md#路径与恢复引用)，解密与异机重建见[全备说明](../../../oms-server/oms-backend/doc_md/other/full-backup-20261017.md#操作与恢复顺序)。本地每日快照保留七天，云端历史按全备收据留存。
 
 日备份仍在 `/var/backups/oms-ir/daily-<UTC时间>.db.gz`，同名 `.json` 最后发布。固定 helper 只取一次真实 current，sidecar绑定当时运行 manifest及维护来源；旧 sidecar不改标签。只有完整核验的日备份对可按原 keep-days7清理，预算按八对计算；孤立件、失败件、手工恢复与发布前快照不当成合格 daily 自动删除。
 
@@ -160,6 +162,8 @@ HTTP / PHP通过真实请求触发；不新增后台扫描、聊天、presence�
 旧设计完整Git / 工作区差异 / 原发布 / 字体与两恢复只在 F:\zdamexy-workspace\oms\artifacts\oms-web-migration-20261007\legacy-r3；原D1/e6运行包在 F:\zdamexy-workspace\oms\artifacts\oms-deai-20261007。新包、两实际恢复、正式对、原旧配置和最终新配置均在 F:\zdamexy-workspace\oms\artifacts\oms-web-production-20261007；服务器只保留所需不可变运行 / 维护 / 回退目录，不另增旧设计备份。
 
 ## 真人验收
+
+用户已暂缓 OMSIR 原账号现场验收。下方涉及原账号、密钥、成绩归属和旧待交的步骤供恢复该项验收后执行；公开页面、匿名读取和网页选谱交给桌面可独立核对。客户端验收状态见 [P1-F](../../../oms/doc_md/subline/P1-F/DEVELOPMENT_STATUS.md#当前阶段)。
 
 1. 普通浏览器打开首页并正常刷新，核新闻、菜单、桌面 / 窄屏，再到 `/download` 与 `/help` 按步骤进入游戏。公开发行仍为页面明确标注的20260626，开发工作区IR不冒充已发行能力。
 2. 从普通浏览器访问 `/beatmapsets?ruleset=bms`，核对 Ginger Rush / 616 的可用来源和推荐，手动选源并记下所选难度的 MD5。由网页原站入口下载，把原包交给正常 OMS 窗口，对照首次打开的原难度。mania 采用网页所选的 Sayobot sid / bid 对照桌面原谱。12 月 10 日已验端内两张 Ginger 原谱与首跑所选 Sayobot 原生 mania 的首次下载、精确打开和整曲 Autoplay 结算，也验证了 Ginger 55 MB 原包和 Sayobot 混合包入库；当日 616 网关返回 502，开发版找谱页面提供手动换源。样本和验证方式取[原生合同](../../../oms-server/dev_bridge_md/doc_md/mainline/client-native-services.md#验证与未签收范围)。Windows 候选与公开下载分别查[客户端 P1-F](../../../oms/doc_md/subline/P1-F/DEVELOPMENT_STATUS.md)。
