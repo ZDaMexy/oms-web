@@ -5,8 +5,13 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-const source = fs.readFileSync(path.join(__dirname, '../resources/js/oms/api.ts'), 'utf8');
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+function compile(fileName) {
+  const source = fs.readFileSync(path.join(__dirname, '../resources/js', fileName), 'utf8');
+  return ts.transpileModule(source, { fileName, compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React,
+  } }).outputText;
+}
+const compiled = compile('oms/api.ts');
 const alice = { id: 7, username: 'Alice' };
 const bob = { id: 8, username: 'Bob' };
 const unauthorized = { error: { code: 'not_authenticated', message: '请先登录。' } };
@@ -216,6 +221,29 @@ async function publicReadsSurviveIdentityChanges() {
   b.finish();
 }
 
+function catalogDifficultyLinks() {
+  const react = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const page = {};
+  const panel = {};
+  const modules = { react, 'oms/page': page, 'utils/css': { urlPresence: () => undefined }, 'utils/html': {} };
+  const context = { URLSearchParams, require: name => modules[name] };
+  vm.runInNewContext(compile('oms/page.ts'), { ...context, exports: page });
+  vm.runInNewContext(compile('beatmapset-panel/index.tsx'), { ...context, exports: panel });
+  const render = beatmapset => renderToStaticMarkup(react.createElement(panel.default, { beatmapset }));
+  const mania = render({ kind: 'mania-set', sid: 81, source: 'sayobot', detail_url: '/set', charts: [{ bid: 25 }, { bid: 27 }] });
+  for (const bid of [25, 27]) {
+    assert.ok(mania.includes(`href="/beatmaps?ruleset=mania&amp;sid=81&amp;bid=${bid}"`), 'Each difficulty must select its own bid');
+  }
+  const md5 = 'a'.repeat(32);
+  const sha256 = 'b'.repeat(64);
+  const bms = render({ kind: 'bms-package', source: 'ginger', detail_url: '/set', charts: [{ md5, sha256 }] });
+  assert.ok(bms.includes(`href="/beatmaps?ruleset=bms&amp;md5=${md5}&amp;sha256=${sha256}"`));
+  assert.equal(page.catalogChartUrl({ md5 }, 'bms', null), '/beatmaps?ruleset=bms&md5=' + md5);
+  assert.equal(page.catalogChartUrl({}, 'bms', null), null);
+  assert.equal(page.catalogChartUrl({ bid: 25 }, 'mania', null), null);
+}
+
 async function retryFailedSearch() {
   const b = browser();
   const original = '/catalog/search?source=616&page=2&cursor=40&q=day';
@@ -322,6 +350,7 @@ async function singleDownloadResolution() {
 }
 
 (async () => {
+  catalogDifficultyLinks();
   await anonymousNavigationAndFocus(true);
   await anonymousNavigationAndFocus(false);
   await loginLogoutAndFailure();
@@ -333,5 +362,5 @@ async function singleDownloadResolution() {
   await accountReadsDiscardLateResponses();
   await publicSsrAndScopeChanges();
   await singleDownloadResolution();
-  console.log('Browser API regressions passed (mocked session, request lifecycle, download resolution).');
+  console.log('Browser regressions passed (catalog links, mocked session, request lifecycle, download resolution).');
 })().catch(error => { console.error(error); process.exitCode = 1; });

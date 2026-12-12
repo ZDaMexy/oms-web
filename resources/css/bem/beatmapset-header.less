@@ -19,7 +19,7 @@
     padding-top: 24px;
     padding-bottom: 24px;
     .beatmapset-header__beatmap-picker-box { flex: none; margin-bottom: 8px; }
-    .beatmapset-header__box--main { padding-bottom: 0; min-width: 0; }
+    .beatmapset-header__box--main { padding-bottom: 0; }
     .beatmapset-header__details-text--title { margin-top: 0; line-height: 1.25; }
     .beatmapset-header__details-text--artist { font-size: 16px; padding-bottom: 8px; color: hsl(var(--hsl-l1)); }
     .beatmapset-header__diff-name { display: inline-block; border-radius: 4px; padding: 4px 8px; background: hsla(var(--hsl-c2), 0.15); font-size: 13px; }
@@ -32,6 +32,7 @@
     position: relative;
 
     &--main {
+      min-width: 0;
       @media @desktop {
         padding-bottom: 25px;
       }
@@ -44,6 +45,20 @@
 
   &__beatmap-picker-box {
     flex: 1 0 auto;
+    overflow-wrap: anywhere;
+    summary {
+      display: list-item;
+      list-style-position: inside;
+      width: fit-content;
+      padding: 8px 12px;
+      margin-bottom: 6px;
+      background: hsl(var(--hsl-b5));
+      color: hsl(var(--hsl-l1));
+      border-radius: 4px;
+      cursor: pointer;
+
+      span { white-space: nowrap; }
+    }
     .beatmap-picker { display: flex; flex-wrap: wrap; gap: 6px; }
     .beatmap-picker__beatmap {
       display: block;

@@ -3,11 +3,15 @@
 
 import { SearchFilter } from 'beatmaps/search-filter';
 import BigButton from 'components/big-button';
-import { sourceNames, chartUrl } from 'oms/page';
+import { catalogChartUrl, chartUrl, keymodeLabel, sourceNames } from 'oms/page';
 import { downloadBms, message } from 'oms/api';
-import { BmsDetail, IrChart, ManiaDetail } from 'oms/types';
+import { BmsDetail, Chart, IrChart, ManiaDetail } from 'oms/types';
 import * as React from 'react';
 import Stats from './stats';
+
+function difficultyLabel(chart: Chart) {
+  return `${chart.difficulty ?? '难度名未知'} · ${keymodeLabel(chart.keymode)}${chart.star_rating == null ? '' : ' · ' + chart.star_rating.toFixed(2) + '★（镜像）'}`;
+}
 
 interface Props {detail:BmsDetail|ManiaDetail;md5:string|null;sha256:string|null;selectedSource:string|null;onSource:(source:string|null)=>void; selectedBid:string|null;onBid:(bid:string)=>void}
 export default function Header({detail,md5,sha256,selectedSource,onSource,selectedBid,onBid}:Props) {
@@ -33,15 +37,34 @@ export default function Header({detail,md5,sha256,selectedSource,onSource,select
   const hasStats=chart!=null&&[chart.keymode,chart.bpm,chart.notes,chart.length_seconds].some(value=>value!=null);
   const automatic='/api/ir/v1/catalog/bms/'+md5+'/download'+(sha256==null?'':'?'+new URLSearchParams({sha256}));
   const download=detail.ruleset==='bms'?selectedSource==null?automatic:candidate?.eligible?candidate.package.download_url:null:detail.download.full_url;
+  const picker = <div className='beatmap-picker'>
+    {charts?.map((item, index) => {
+      const href = catalogChartUrl(item, detail.ruleset, detail.ruleset === 'mania' ? detail.set.sid : null);
+      const label = difficultyLabel(item);
+      if (href == null) return <span className='beatmap-picker__beatmap' key={index}>{label}</span>;
+      const active = detail.ruleset === 'mania' ? String(item.bid) === selectedBid : item.md5 === md5;
+      return <a className='beatmap-picker__beatmap' key={href} href={href} aria-current={active ? 'true' : undefined}
+        onClick={event => {
+          if (detail.ruleset !== 'mania' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          const choices = event.currentTarget.closest('details');
+          if (choices != null) {
+            choices.open = false;
+            choices.querySelector('summary')?.focus();
+          }
+          if (!active) onBid(String(item.bid));
+        }}>{label}</a>;
+    })}
+  </div>;
   return <div className={'beatmapset-header'+(cover==null?' beatmapset-header--no-cover':'')+(!hasStats?' beatmapset-header--no-stats':'')}>
     <div className='beatmapset-header__cover'>{cover!=null&&<div className='beatmapset-cover beatmapset-cover--full' style={{backgroundImage:`url("${cover}")`}}/>}</div>
     <div className='beatmapset-header__box beatmapset-header__box--main'>
-      <div className='beatmapset-header__beatmap-picker-box'><div className='beatmap-picker'>
-        {charts?.map(item=>detail.ruleset==='mania'?<a className='beatmap-picker__beatmap' key={item.bid}
-          aria-current={String(item.bid)===selectedBid?'true':undefined} href={'/beatmaps?ruleset=mania&sid='+detail.set.sid+'&bid='+item.bid}
-          onClick={event=>{event.preventDefault();onBid(String(item.bid));}}>{item.difficulty} · {item.keymode} {item.star_rating==null?'':item.star_rating.toFixed(2)+'★'}</a>
-          :item.md5!=null?<a className='beatmap-picker__beatmap' key={item.md5} href={chartUrl(item.md5,detail.ruleset)}>{item.difficulty??'难度名未知'} · {item.keymode??'键型未知'}</a>:<span className='beatmap-picker__beatmap' key={item.bid}>{item.difficulty??'难度名未知'} · {item.keymode??'键型未知'}</span>)}
-      </div></div>
+      <div className='beatmapset-header__beatmap-picker-box'>
+        {charts != null && charts.length > 3 ? <details>
+          <summary>{chart == null ? '请选择难度' : difficultyLabel(chart)} · <span>共 {charts.length} 个难度</span></summary>
+          {picker}
+        </details> : picker}
+      </div>
       <span className='beatmapset-header__details-text beatmapset-header__details-text--title'>{(detail.ruleset==='bms'?chart?.title:detail.set.title)??md5??'标题未知'}</span>
       <span className='beatmapset-header__details-text beatmapset-header__details-text--artist'>{(detail.ruleset==='bms'?chart?.artist:detail.set.artist)??'艺术家未知'}</span>
       {detail.ruleset==='mania'&&detail.set.creator!=null&&<div className='beatmapset-mapping'>{detail.set.creator}</div>}

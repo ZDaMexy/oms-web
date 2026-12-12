@@ -56,9 +56,18 @@ export function SearchContent({query,mode,update}:Props) {
     <div className='osu-page'><div className='beatmapsets'><div className='beatmapsets__content'>
       <Status error={result.error} retry={result.retry} ready={result.data!=null}/>
       {result.data!=null && <>
-        <div className='beatmapsets__toolbar'>{sourceNames[source]??source} · {result.data.total==null?'第 '+result.data.page+' 页':`${result.data.total.toLocaleString('zh-CN')} ${result.data.total_basis==='source-chart-rows'?'张谱面':'个谱包'}`}</div>
+        <div className='beatmapsets__toolbar'>
+          <span>{sourceNames[source] ?? source} · {result.data.total == null
+            ? `第 ${result.data.page} 页`
+            : `来源共 ${result.data.total.toLocaleString('zh-CN')} ${result.data.total_basis === 'source-chart-rows' ? '张谱面' : '个谱包'}`}</span>
+          <span>本页匹配 {result.data.items.length} 个谱包</span>
+        </div>
         {result.data.source_status.filter(status=>status.status!=='ok').map(status=><p key={status.source} role='status'>{sourceNames[status.source]??status.source}：{status.message??status.status}</p>)}
-        {result.data.items.length===0?<div className='beatmapsets__empty'>没有找到谱面，可以换个关键词或来源再试。</div>:<div className='beatmapsets__items'>{result.data.items.map(set=><div className='beatmapsets__item' key={set.id}><BeatmapsetPanel beatmapset={set}/></div>)}</div>}
+        {result.data.items.length === 0 ? <div className='beatmapsets__empty'>
+          {result.data.has_more ? '本页没有匹配的谱面，可以继续查看下一页。'
+            : keymode && result.data.total !== 0 ? '本页没有符合所选键型的谱面，可以切换键型再试。'
+            : '没有找到谱面，可以换个关键词或来源再试。'}
+        </div> : <div className='beatmapsets__items'>{result.data.items.map(set=><div className='beatmapsets__item' key={set.id}><BeatmapsetPanel beatmapset={set}/></div>)}</div>}
         <div className='beatmapsets__paginator'>
           {result.data.total!=null?<Paginator page={result.data.page} total={result.data.total} limit={result.data.limit} onPage={value=>update({page:String(value)})}/>:
             <div className='pagination-v2'><button type='button' className='pagination-v2__link' onClick={()=>update({page:'1',cursor:'0'})}>第一页</button>

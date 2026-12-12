@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Ruleset } from './types';
+import { Chart, Ruleset } from './types';
 
 export function pageData<T>() {
   const element = (window.newBody ?? document.body).querySelector('#json-oms-page');
@@ -32,6 +32,17 @@ export function useQuery() {
 export function ruleset(query: URLSearchParams): Ruleset { return query.get('ruleset') === 'mania' ? 'mania' : 'bms'; }
 export function chartUrl(md5: string, mode: Ruleset, extras: Record<string, string> = {}) {
   return '/beatmaps?' + new URLSearchParams({ ruleset: mode, md5, ...extras });
+}
+export function catalogChartUrl(chart: Chart, mode: Ruleset, sid: number | null) {
+  if (mode === 'mania') {
+    if (sid == null || chart.bid == null) return null;
+    return '/beatmaps?' + new URLSearchParams({ ruleset: mode, sid: String(sid), bid: String(chart.bid) });
+  }
+  if (chart.md5 == null) return null;
+  return chartUrl(chart.md5, mode, chart.sha256 == null ? {} : { sha256: chart.sha256 });
+}
+export function keymodeLabel(keymode: string | null) {
+  return keymode == null ? '键型未知' : keymode.replace('mania_', '').replace('_', ' ').toUpperCase();
 }
 export function keys(mode: Ruleset) {
   return mode === 'bms' ? ['bms_5k', 'bms_7k', 'bms_9k', 'pms_9k', 'bms_14k'] : Array.from({ length: 18 }, (_, i) => `mania_${i + 1}k`);
