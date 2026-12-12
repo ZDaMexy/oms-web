@@ -20,7 +20,7 @@ wsl -d oms-web-dev --cd /mnt/f/zdamexy-workspace/websites/oms-web -- php85 scrip
 | 前端资源 | TypeScript 改动运行 `npm run typecheck`。成绩选项映射另有 `node scripts/check-score-options.cjs`。用 `npm run production` 生成资源后重启，按[受影响页面](#真人验收路径)核桌面和窄屏。 |
 | 依赖或运行环境 | 依赖缺失、锁定版本或工具链改变时按下文重建。`bash build.sh` 已含安装、类型检查和生产资源编译，同一输入不重复执行。涉及恢复能力时按下文开新批次，保留旧结果。 |
 
-[源码 CI](../.github/workflows/checks.yml) 保留 Composer 与 npm 两份锁文件审计。普通分支推送仅改根目录 `AGENTS.md`、`README.md`、`OMS.md` 或 `doc_md/` 内 Markdown 时，省去依赖安装和构建。其他推送、拉取请求、手动触发或无法确定推送范围时仍走完整检查，含成绩选项、模拟浏览器会话和 PHP 内容路由。审计失败会阻止后续安装，未执行的检查不计通过。
+[源码 CI](../.github/workflows/checks.yml) 保留 Composer 与 npm 两份锁文件审计。普通分支推送仅改根目录 `AGENTS.md`、`README.md`、`OMS.md` 或 `doc_md/` 内 Markdown 时，省去依赖安装和构建。其他推送、拉取请求、手动触发或无法确定推送范围时仍走完整检查，含[编译输入与安装脚本](production-maintenance.md#本机编译与导出)、成绩选项、模拟浏览器会话和 PHP 内容路由。审计失败会阻止后续安装，未执行的检查不计通过。
 
 ## 本地运行范围
 

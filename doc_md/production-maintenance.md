@@ -105,6 +105,12 @@ Laravel `13.35.0 → 13.41.0`，覆盖临时签名 URL 与进程并发修复。S
 
 10 月 11 日 `824/494 → cc37/f9a5 → 824/494` 的实际同库往返、当次内容端点缺失和配置底稿取[原生服务记录](client-native-services-20261011.md#生产发布与闭环)。更早目标已冷迁出，先按[冷归档](storage-offload-20261102.md)取回并核指纹，以受修复运行时重新准备、验证；旧成功不代签新版本回退。旧设计 D1/e6 沿下方[设计回退](#保留当前库的设计与源码回退)保留原兼容范围。
 
+### 本机编译与导出
+
+先在 Web 仓的 PowerShell 执行 `. .\UseDevelopmentStorage.ps1`。核对 Web、Backend 和客户端提交，确认锁定的生产依赖、公开下载包与校验文件齐全。编译时独占 `public/assets/` 和 `artifacts/production/`，将上次的 `compiled-build.log`、`compiled-inputs.json` 成对保存在原批次。用 F 盘的 `oms-web-dev` WSL 在同一工作树运行 `python3 -B scripts/compile-production.py`，完成后在 Windows 导出到本次专用的新目录，例如 `python -B -X utf8 scripts/build-production.py --output artifacts/production/candidate-01`。核对输出收据、文件摘要和源码清单后，按本节流程判断能否切换。编译失败、输入或产物不符都要重新核实，不能改收据放行。
+
+12 月 13 日在 `d72006849f12` 实测。对同一批 293 个前端输入，批量读取 Git 对象后，两处输入核对合计由 91～121 秒降至约 4.8 秒，摘要逐项一致。该数字仅计输入核对。WSL 完整编译 80.4 秒。用同一份编译收据、依赖和提交各导出一次，WSL 用 179.2 秒，Windows Python 3.12 用 15.5 秒。两包 9,776 个文件的清单和源码压缩包逐字节相同，发布清单仅生成时间不同。与[当前线上版本](#2026-12-13-谱面榜与窄屏详情)相比，仅随包源码变化，线上继续运行 `8db37aff126f-8a886796b511`。
+
 ### 离线安装生产依赖
 
 使用[安装脚本](../scripts/install-production.py)时，缓存完整的主机沿用冻结同步。12 月 12 日在空缓存复现了即使指定 `--find-links`，冻结同步仍查找原 registry 缓存的情况。准备新版本时可传 `--wheelhouse` 指向随包暂存的生产 wheel 目录。本机 Backend 的 `.dev-cache/oms-player-prod-wheels/` 只绑定当时的 Linux x86_64 / CPython 3.12 和 `uv.lock`，传前核对当前锁定版本、平台、大小和散列。两份锁不一致时按新锁准备，不能复制运行中的虚拟环境代替校验。
