@@ -10,7 +10,7 @@ import runpy
 from pathlib import Path, PurePosixPath
 import subprocess
 import tarfile
-from php_runtime import RUNTIME_ARCHIVE, inspect_runtime
+from php_runtime import RUNTIME_ARCHIVE, file_sha256, inspect_runtime
 
 WEB = Path(__file__).resolve().parent.parent
 BACKEND = WEB.parent.parent / 'oms-server/oms-backend'
@@ -80,7 +80,7 @@ def main():
                 if name.startswith('vendor/bin/'):
                     continue
                 files['web/' + name] = path.read_bytes()
-    assert hashlib.file_digest(LEGACY.open('rb'), 'sha256').hexdigest() == LEGACY_SHA
+    assert file_sha256(LEGACY) == LEGACY_SHA
     with tarfile.open(LEGACY) as old:
         old_manifest = json.load(old.extractfile('release.json'))
         for name, checksum in old_manifest['files'].items():
@@ -130,7 +130,7 @@ def main():
     package = args.output / ('oms-native-' + manifest['release_id'] + '.tar.gz')
     package.write_bytes(tar_bytes(files))
     (args.output / 'release.json').write_bytes(files['release.json'])
-    receipt = {'release_id': manifest['release_id'], 'package': package.name, 'bytes': package.stat().st_size, 'sha256': hashlib.file_digest(package.open('rb'), 'sha256').hexdigest(), 'runtime_file_count': len(files) - 1, 'adapter_source': manifest['adapter_source']}
+    receipt = {'release_id': manifest['release_id'], 'package': package.name, 'bytes': package.stat().st_size, 'sha256': file_sha256(package), 'runtime_file_count': len(files) - 1, 'adapter_source': manifest['adapter_source']}
     (args.output / 'package-receipt.json').write_text(json.dumps(receipt, indent=2))
     print(json.dumps(receipt))
 

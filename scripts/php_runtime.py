@@ -52,6 +52,11 @@ def inspect_installed_runtime(root):
                             (root / 'etc/alpine-release').read_text(encoding='utf-8').strip())
 
 
+def file_sha256(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
 def inspect_runtime(path, declared=None):
     path = Path(path)
     with tarfile.open(path) as archive:
@@ -62,9 +67,7 @@ def inspect_runtime(path, declared=None):
             return archive.extractfile(matches[0]).read().decode('utf-8')
 
         metadata = package_metadata(text('lib/apk/db/installed', 2 * 1024 * 1024), text('etc/alpine-release', 64).strip())
-    with path.open('rb') as stream:
-        checksum = hashlib.file_digest(stream, 'sha256').hexdigest()
-    actual = {'sha256': checksum, 'bytes': path.stat().st_size, **metadata}
+    actual = {'sha256': file_sha256(path), 'bytes': path.stat().st_size, **metadata}
     if declared is not None and declared != actual:
         raise ValueError('The release PHP metadata does not match the actual runtime archive')
     return actual

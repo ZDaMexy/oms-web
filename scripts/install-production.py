@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import tarfile
-from php_runtime import inspect_runtime
+from php_runtime import file_sha256, inspect_runtime
 
 PYTHON_RUNTIME = Path('/opt/python-runtimes/cpython-3.12.16-linux-x86_64-gnu')
 PYTHON_EXECUTABLE = PYTHON_RUNTIME / 'bin/python3'
@@ -46,7 +46,7 @@ if reference is not None:
     assert Path('/opt/oms-ir/current').resolve() == reference
 linked_bytes = 0
 copied_bytes = 0
-assert hashlib.file_digest(args.package.open('rb'), 'sha256').hexdigest() == args.package_sha256
+assert file_sha256(args.package) == args.package_sha256
 with tarfile.open(args.package) as archive:
     entries = archive.getmembers()
     if len({e.name for e in entries}) != len(entries):
@@ -106,7 +106,7 @@ with tarfile.open(args.package) as archive:
     public = manifest['public_archive']
     projection = Path('/opt/oms-ir/archives') / (public['projection_version'] + '.db')
     assert not projection.is_symlink() and projection.stat().st_size == public['bytes']
-    assert hashlib.file_digest(projection.open('rb'), 'sha256').hexdigest() == public['sha256']
+    assert file_sha256(projection) == public['sha256']
     runtime = Path('/opt/oms-web/runtime') / ('php85-' + php['sha256'][:12])
     if not runtime.exists():
         runtime.mkdir(parents=True)
@@ -150,7 +150,7 @@ with tarfile.open(args.package) as archive:
         if (source is not None and source.is_file() and not source.is_symlink()
                 and source.stat().st_mode & 0o777 == 0o644
                 and source.stat().st_dev == target.parent.stat().st_dev
-                and hashlib.file_digest(source.open('rb'), 'sha256').hexdigest() == hashlib.sha256(archive.extractfile(entry).read()).hexdigest()):
+                and file_sha256(source) == hashlib.sha256(archive.extractfile(entry).read()).hexdigest()):
             os.link(source, target)
             linked_bytes += entry.size
         else:
