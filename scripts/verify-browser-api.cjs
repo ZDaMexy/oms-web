@@ -266,6 +266,12 @@ function catalogDifficultyLinks() {
   const pms = renderStats({ ...empty, keymode: 'pms_9k' }, 'bms');
   assert.match(pms, /PMS 9K/);
   assert.doesNotMatch(pms, /BPM|物量/);
+  const tempoOnly = renderStats({ keymode: 'bms_7k', bpm: 182, notes: 0 }, 'bms');
+  assert.match(tempoOnly, /BPM.*182/);
+  assert.doesNotMatch(tempoOnly, /物量/);
+  const notesOnly = renderStats({ bpm: 0, notes: 1062 }, 'bms');
+  assert.match(notesOnly, /物量.*1062/);
+  assert.doesNotMatch(notesOnly, /BPM/);
   const measured = renderStats({ bpm: 141, notes: 1062 }, 'bms');
   assert.match(measured, /BPM.*141.*物量.*1062/);
   assert.match(renderStats({ notes: 0, star_rating: 0 }, 'mania'), /物量.*0.*星数.*0/);
