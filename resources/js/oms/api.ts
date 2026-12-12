@@ -134,21 +134,27 @@ class Session {
 }
 export const session = new Session();
 
+export function bmsDownloadTarget(url: unknown): URL | null {
+  if (typeof url !== 'string' || Array.from(url).some(character => character.charCodeAt(0) <= 32)) return null;
+  let target: URL;
+  try { target = new URL(url); }
+  catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    return null;
+  }
+  if (target.protocol !== 'https:' || !['gingerrush.com', 'pixeldrain.net', 'bms.alvorna.com'].includes(target.hostname)
+    || target.port !== '' || target.username !== '' || target.password !== '' || target.hash !== '') return null;
+  // Pixeldrain may reject third-party navigation to its filesystem API. Use its public file page.
+  if (target.hostname === 'pixeldrain.net') target.pathname = target.pathname.replace(/^\/api\/filesystem\//, '/d/');
+  return target;
+}
+
 export async function downloadBms(path: string, signal: AbortSignal) {
   const endpoint = new URL(path, location.origin);
   endpoint.searchParams.set('resolve', '1');
   const result = await request<{ url?: unknown } | null>(endpoint.pathname + endpoint.search, signal);
-  const invalidUrl = () => new Error('服务没有返回可用的谱包地址。');
-  if (result == null || typeof result !== 'object' || typeof result.url !== 'string'
-    || Array.from(result.url).some(character => character.charCodeAt(0) <= 32)) throw invalidUrl();
-  let target: URL;
-  try { target = new URL(result.url); }
-  catch (error) {
-    if (!(error instanceof TypeError)) throw error;
-    throw invalidUrl();
-  }
-  if (target.protocol !== 'https:' || !['gingerrush.com', 'pixeldrain.net', 'bms.alvorna.com'].includes(target.hostname)
-    || target.port !== '' || target.username !== '' || target.password !== '' || target.hash !== '') throw invalidUrl();
+  const target = bmsDownloadTarget(result?.url);
+  if (target == null) throw new Error('服务没有返回可用的谱包地址。');
   signal.throwIfAborted();
   window.location.assign(target.href);
 }

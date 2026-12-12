@@ -4,10 +4,10 @@
 import { SearchFilter } from 'beatmaps/search-filter';
 import BigButton from 'components/big-button';
 import { catalogChartUrl, chartUrl, keymodeLabel, sourceNames } from 'oms/page';
-import { downloadBms, message } from 'oms/api';
+import { bmsDownloadTarget, downloadBms, message } from 'oms/api';
 import { BmsDetail, Chart, IrChart, ManiaDetail } from 'oms/types';
 import * as React from 'react';
-import Stats from './stats';
+import Stats, { chartStats } from './stats';
 
 function difficultyLabel(chart: Chart) {
   return `${chart.difficulty ?? '难度名未知'} · ${keymodeLabel(chart.keymode)}${chart.star_rating == null ? '' : ' · ' + chart.star_rating.toFixed(2) + '★（镜像）'}`;
@@ -34,9 +34,10 @@ export default function Header({detail,md5,sha256,selectedSource,onSource,select
   const chart=detail.ruleset==='bms'?detail.chart:detail.set.charts.find(item=>String(item.bid)===selectedBid);
   const cover=detail.ruleset==='bms'?candidate?.cover_url:detail.set.cover_url;
   const charts=detail.ruleset==='bms'?candidate?.charts:detail.set.charts;
-  const hasStats=chart!=null&&[chart.keymode,chart.bpm,chart.notes,chart.length_seconds].some(value=>value!=null);
+  const stats = chartStats(chart, detail.ruleset);
   const automatic='/api/ir/v1/catalog/bms/'+md5+'/download'+(sha256==null?'':'?'+new URLSearchParams({sha256}));
-  const download=detail.ruleset==='bms'?selectedSource==null?automatic:candidate?.eligible?candidate.package.download_url:null:detail.download.full_url;
+  const candidateTarget = candidate?.eligible ? bmsDownloadTarget(candidate.package.download_url) : null;
+  const download = detail.ruleset === 'mania' ? detail.download.full_url : selectedSource == null ? automatic : candidateTarget?.href;
   const picker = <div className='beatmap-picker'>
     {charts?.map((item, index) => {
       const href = catalogChartUrl(item, detail.ruleset, detail.ruleset === 'mania' ? detail.set.sid : null);
@@ -56,7 +57,7 @@ export default function Header({detail,md5,sha256,selectedSource,onSource,select
         }}>{label}</a>;
     })}
   </div>;
-  return <div className={'beatmapset-header'+(cover==null?' beatmapset-header--no-cover':'')+(!hasStats?' beatmapset-header--no-stats':'')}>
+  return <div className={'beatmapset-header'+(cover==null?' beatmapset-header--no-cover':'')+(stats.length === 0 ? ' beatmapset-header--no-stats' : '')}>
     <div className='beatmapset-header__cover'>{cover!=null&&<div className='beatmapset-cover beatmapset-cover--full' style={{backgroundImage:`url("${cover}")`}}/>}</div>
     <div className='beatmapset-header__box beatmapset-header__box--main'>
       <div className='beatmapset-header__beatmap-picker-box'>
@@ -84,10 +85,14 @@ export default function Header({detail,md5,sha256,selectedSource,onSource,select
         {detail.ruleset==='mania'&&<BigButton href={detail.download.novideo_url} modifiers='beatmapset-download' text='下载（无视频）' icon='fas fa-download' props={{'data-turbo':'false'}}/>}
       </div>
       {downloadError!=null&&<p role='alert' className='beatmapset-header__availability-info'>{downloadError}</p>}
-      {detail.ruleset==='bms'&&candidate!=null&&<p className='beatmapset-header__availability-info'>{candidate.identity==='md5-only'?'按谱面 MD5 找到，来源未提供 SHA256':'来源提供了 SHA256'} · {candidate.availability==='unchecked'?'下载链接尚未检查':candidate.availability}{candidate.reason==null?'':' · '+candidate.reason}</p>}
+      {detail.ruleset === 'bms' && candidate != null && <p className='beatmapset-header__availability-info'>
+        {candidateTarget?.hostname === 'pixeldrain.net' && candidateTarget.pathname.startsWith('/d/') &&
+          <><span>在 Pixeldrain 点击「Download」下载。</span><br /></>}
+        {candidate.identity === 'md5-only' ? '按谱面 MD5 找到，来源未提供 SHA256' : '来源提供了 SHA256'} · {candidate.availability === 'unchecked' ? '下载链接尚未检查' : candidate.availability}{candidate.reason == null ? '' : ' · ' + candidate.reason}
+      </p>}
       {detail.ruleset==='bms'&&<details><summary>其他来源与状态</summary>{detail.source_status.map(status=><p key={status.source}>{sourceNames[status.source]??status.source}：{status.message??status.status}</p>)}</details>}
     </div>
-    {hasStats&&<div className='beatmapset-header__box beatmapset-header__box--stats'><Stats chart={chart??null}/></div>}
+    {stats.length > 0 && <div className='beatmapset-header__box beatmapset-header__box--stats'><Stats rows={stats}/></div>}
   </div>;
 }
 

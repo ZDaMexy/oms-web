@@ -242,6 +242,18 @@ function catalogDifficultyLinks() {
   assert.equal(page.catalogChartUrl({ md5 }, 'bms', null), '/beatmaps?ruleset=bms&md5=' + md5);
   assert.equal(page.catalogChartUrl({}, 'bms', null), null);
   assert.equal(page.catalogChartUrl({ bid: 25 }, 'mania', null), null);
+
+  const stats = {};
+  vm.runInNewContext(compile('beatmapsets-show/stats.tsx'), { ...context, exports: stats });
+  const empty = { bpm: 0, notes: 0 };
+  assert.equal(stats.chartStats(empty, 'bms').length, 0, 'A pair of BMS placeholders must not create an empty stats panel');
+  const renderStats = (chart, ruleset) => renderToStaticMarkup(react.createElement(stats.default, { rows: stats.chartStats(chart, ruleset) }));
+  const pms = renderStats({ ...empty, keymode: 'pms_9k' }, 'bms');
+  assert.match(pms, /PMS 9K/);
+  assert.doesNotMatch(pms, /BPM|物量/);
+  const measured = renderStats({ bpm: 141, notes: 1062 }, 'bms');
+  assert.match(measured, /BPM.*141.*物量.*1062/);
+  assert.match(renderStats({ notes: 0, star_rating: 0 }, 'mania'), /物量.*0.*星数.*0/);
 }
 
 async function retryFailedSearch() {
@@ -313,6 +325,19 @@ async function publicSsrAndScopeChanges() {
 }
 
 async function singleDownloadResolution() {
+  const file = 'shared/folder/%5Bsummer%5D%20%E5%A4%8F%23%25.7z';
+  const original = 'https://pixeldrain.net/api/filesystem/' + file;
+  const viewer = 'https://pixeldrain.net/d/' + file;
+  const ginger = browser();
+  ginger.expect('/download?resolve=1', 200, { url: original });
+  await ginger.api.downloadBms('/download', new AbortController().signal);
+  assert.deepEqual(ginger.assigned, [viewer], 'A filesystem download needs the provider’s public file page');
+  assert.equal(ginger.api.bmsDownloadTarget(original).href, viewer);
+  assert.equal(ginger.api.bmsDownloadTarget(viewer).href, viewer);
+  assert.equal(ginger.api.bmsDownloadTarget('https://gingerrush.com/api/filesystem/' + file).href, 'https://gingerrush.com/api/filesystem/' + file);
+  assert.equal(ginger.api.bmsDownloadTarget('https://pixeldrain.net/api/filesystem-archive/' + file).pathname, '/api/filesystem-archive/' + file);
+  assert.equal(ginger.calls.length, 1);
+  ginger.finish();
   for (const host of ['gingerrush.com', 'pixeldrain.net', 'bms.alvorna.com']) {
     const b = browser();
     const url = `https://${host}/package.zip?download=1`;
@@ -327,6 +352,7 @@ async function singleDownloadResolution() {
     const b = browser();
     b.expect('/download?resolve=1', 200, { url });
     await assert.rejects(b.api.downloadBms('/download', new AbortController().signal), /服务没有返回可用的谱包地址/);
+    assert.equal(b.api.bmsDownloadTarget(url), null);
     assert.deepEqual(b.assigned, []);
     b.finish();
   }
