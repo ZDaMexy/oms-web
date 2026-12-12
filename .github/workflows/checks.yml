@@ -43,7 +43,10 @@ jobs:
           composer install --no-dev --prefer-dist --no-progress
           npm ci --no-fund --no-audit
           npm run typecheck
+          node scripts/check-score-options.cjs
+          node scripts/verify-browser-api.cjs
           npm run production
           find app config routes bootstrap -name '*.php' -print0 | xargs -0 -n1 php -l
           php artisan view:cache
           php artisan route:list --json
+          php scripts/verify-client-content.php

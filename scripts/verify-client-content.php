@@ -6,6 +6,7 @@ declare(strict_types=1);
 // Exercises real routes without a server, account, database or network request.
 // Fixtures, compiled views and logs stay inside .dev-cache/temp on the development disk.
 
+use App\Libraries\OmsApi;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -149,6 +150,7 @@ try {
         check(str_contains($html, 'id="'.$anchor.'"'), 'Existing help anchor is missing: '.$anchor);
         check(in_array($anchor, array_column($help, 'id'), true), 'Published help ID must retain the existing anchor: '.$anchor);
     }
+    $adapterLinks = [];
     foreach ($help as $section) {
         check(str_contains($html, 'href="#'.$section['id'].'"'), 'Help table of contents must link to the source ID.');
         $heading = $helpDocument->getElementById($section['id']);
@@ -160,8 +162,16 @@ try {
         check($heading?->textContent === $section['heading'] && implode(' ', $paragraphs) === $expected, 'Website help must render the shared heading and full text.');
         foreach ($section['links'] ?? [] as $link) {
             check(str_contains($html, 'href="'.e($link['href']).'"') && str_contains($html, e($link['label'])), 'Website help must render shared links.');
+            if (str_starts_with($link['href'], '/ir/adapters/')) {
+                $adapterLinks[] = substr($link['href'], strlen('/ir/adapters/'));
+            }
         }
     }
+    $approvedAdapters = OmsApi::ADAPTER_FILES;
+    $adapterLinks = array_unique($adapterLinks);
+    sort($approvedAdapters);
+    sort($adapterLinks);
+    check($adapterLinks === $approvedAdapters, 'Help downloads must match the adapter route allowlist.');
     check(str_contains($html, 'download="omsir.json"'), 'The existing OpenLR2 config download must remain a download.');
     foreach ($news as $post) {
         $page = getPage('/news/'.$post['slug']);

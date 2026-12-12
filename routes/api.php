@@ -1,7 +1,7 @@
 <?php
 
 // API traffic goes directly to the fixed OMS service in Nginx.
-// PHP only delivers the eight approved adapters, without identity.
+// PHP only delivers the approved adapter files, without identity.
 
 use App\Libraries\OmsApi;
 use Illuminate\Support\Facades\Route;

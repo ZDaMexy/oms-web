@@ -20,7 +20,7 @@ wsl -d oms-web-dev --cd /mnt/f/zdamexy-workspace/websites/oms-web -- php85 scrip
 | 前端资源 | TypeScript 改动运行 `npm run typecheck`。成绩选项映射另有 `node scripts/check-score-options.cjs`。用 `npm run production` 生成资源后重启，按[受影响页面](#真人验收路径)核桌面和窄屏。 |
 | 依赖或运行环境 | 依赖缺失、锁定版本或工具链改变时按下文重建。`bash build.sh` 已含安装、类型检查和生产资源编译，同一输入不重复执行。涉及恢复能力时按下文开新批次，保留旧结果。 |
 
-[源码 CI](../.github/workflows/checks.yml) 保留 Composer 与 npm 两份锁文件审计。普通分支推送仅改根目录 `AGENTS.md`、`README.md`、`OMS.md` 或 `doc_md/` 内 Markdown 时，省去依赖安装和构建。其他推送、拉取请求、手动触发或无法确定推送范围时仍走完整检查。审计失败会阻止后续安装，未执行的检查不计通过。
+[源码 CI](../.github/workflows/checks.yml) 保留 Composer 与 npm 两份锁文件审计。普通分支推送仅改根目录 `AGENTS.md`、`README.md`、`OMS.md` 或 `doc_md/` 内 Markdown 时，省去依赖安装和构建。其他推送、拉取请求、手动触发或无法确定推送范围时仍走完整检查，含成绩选项、模拟浏览器会话和 PHP 内容路由。审计失败会阻止后续安装，未执行的检查不计通过。
 
 ## 本地运行范围
 
@@ -98,7 +98,9 @@ wsl -d oms-web-dev --cd /mnt/f/zdamexy-workspace/websites/oms-web -- bash build.
 
 ### 隔离站与线上插件版本
 
-2026-12-12 本地文件核对发现，`.dev-cache/local-runtime/legacy-ir/adapters/` 的 8 个文件是 5 个插件、2 份许可和 1 份清单。5 个插件的 SHA-256 均与本地清单一致。[帮助页](../resources/oms/help.json)还列出 beatoraja 0.8.9，已随 [11 月 26 日发布](beatoraja-089-20261126.md#生产发布)上线，现有隔离目录缺少该文件。恢复历史快照时保留原版本。验证新版下载时按[当前发布清单](production-maintenance.md#当前来源与运行位置)逐一比对帮助链接和实际文件，单独核对 0.8.9。本次未启动站点或重跑恢复。
+2026-12-12 隔离站原有 5 个插件，与[帮助页](../resources/oms/help.json)相差 [beatoraja 0.8.9](beatoraja-089-20261126.md#生产发布)。在 `.dev-cache/local-runtime/legacy-ir/adapters/` 补入已核验的[12 月 10 日正式包](production-maintenance.md#2026-12-10-原生完整榜发布)中的该 JAR 和 `versions.json`。其余 5 个插件和 2 份许可逐字节一致。历史恢复快照保留原版本。
+
+[启动检查](../scripts/warm-local.py)现按帮助链接读取清单、许可和每个插件，核对插件集合及 SHA-256。原目录实测能指出缺少 0.8.9 并退出，补齐后 18 个本地请求通过。后续出现差异时先核发布来源和帮助页的对应版本，不能只看文件数。[生产验收](../scripts/verify-production.py)也按候选包自带的帮助链接核对实际文件和下载摘要。
 
 ## 真人验收路径
 

@@ -1159,7 +1159,11 @@ def fresh_source_case(context, service, index):
 def adapter_checks(context, service):
     assets = {name.removeprefix("web/ir/adapters/"): checksum for name, checksum in context.runtime_files.items()
               if name.startswith("web/ir/adapters/")}
-    require(len(assets) == 8, "real_eight_published_adapter_assets")
+    help_sections = read_json(context.release / "web/resources/oms/help.json")
+    downloads = {link["href"].removeprefix("/ir/adapters/")
+                 for section in help_sections for link in section.get("links", [])
+                 if link["href"].startswith("/ir/adapters/")}
+    require("versions.json" in downloads and assets.keys() == downloads, "adapter_assets_match_published_help")
     records = []
     with Observation(context, "real-adapters", service._budget):
         for name, checksum in assets.items():
