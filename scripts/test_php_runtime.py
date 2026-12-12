@@ -82,12 +82,11 @@ class PhpRuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '8.5.12 or newer'):
             inspect_installed_runtime(root)
 
-    def test_installer_rejects_old_runtime_before_creating_directories(self):
-        runtime = self.archive('8.5.11-r0')
+    def release(self, *, count=0):
         file_map = json.dumps({'files': {}, 'file_bytes': {}}).encode()
         import hashlib
         manifest = {'format': 3, 'runtime_kind': 'native-osu-web-1', 'database_schema_version': 3,
-                    'files_manifest': {'path': 'runtime-files.json', 'bytes': len(file_map), 'count': 0,
+                    'files_manifest': {'path': 'runtime-files.json', 'bytes': len(file_map), 'count': count,
                                        'sha256': hashlib.sha256(file_map).hexdigest()},
                     'php_runtime': {'php': '8.5.12'}}
         package = self.root / 'release.tar.gz'
@@ -98,9 +97,27 @@ class PhpRuntimeTests(unittest.TestCase):
                 archive.addfile(entry, io.BytesIO(data))
         with package.open('rb') as stream:
             checksum = hashlib.file_digest(stream, 'sha256').hexdigest()
-        result = subprocess.run([sys.executable, '-B', str(Path(__file__).with_name('install-production.py')),
-                                 '--package', str(package), '--package-sha256', checksum,
-                                 '--php-runtime', str(runtime)], capture_output=True, text=True)
+        return package, checksum
+
+    def install(self, package, checksum, runtime):
+        return subprocess.run([sys.executable, '-OO', '-B', str(Path(__file__).with_name('install-production.py')),
+                               '--package', str(package), '--package-sha256', checksum,
+                               '--php-runtime', str(runtime)], capture_output=True, text=True)
+
+    def test_installer_rejects_wrong_package_digest_before_reading_the_runtime(self):
+        package, _ = self.release()
+        result = self.install(package, '0' * 64, self.root / 'absent-runtime')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Package SHA-256', result.stderr)
+
+    def test_installer_rejects_wrong_count_even_when_package_digest_matches(self):
+        result = self.install(*self.release(count=1), self.root / 'absent-runtime')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Runtime file count', result.stderr)
+
+    def test_installer_rejects_old_runtime_before_creating_directories(self):
+        runtime = self.archive('8.5.11-r0')
+        result = self.install(*self.release(), runtime)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('PHP 8.5.12 or newer', result.stderr)
         self.assertNotIn('PermissionError', result.stderr)

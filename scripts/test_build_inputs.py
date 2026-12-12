@@ -3,7 +3,9 @@ import hashlib
 import json
 from pathlib import Path
 import runpy
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -65,6 +67,22 @@ class BuildInputsTest(unittest.TestCase):
                 path.write_bytes(json.dumps({**receipt, **change}).encode())
                 with self.assertRaises(ValueError):
                     checked_build(self.root, self.revision)
+
+    def test_compile_does_not_relabel_an_existing_receipt(self):
+        scripts = self.root / 'scripts'
+        scripts.mkdir()
+        for name in ('compile-production.py', 'build_inputs.py'):
+            shutil.copyfile(Path(__file__).with_name(name), scripts / name)
+        receipt = self.root / 'artifacts/production/compiled-inputs.json'
+        receipt.parent.mkdir(parents=True)
+        old = json.dumps({'passed': False, 'inputs': self.expected, 'assets': {'app.js': 'old'}}).encode()
+        receipt.write_bytes(old)
+        result = subprocess.run([sys.executable, '-OO', '-B', str(scripts / 'compile-production.py'), '--record-existing'],
+                                cwd=self.root, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--record-existing', result.stderr)
+        self.assertEqual(receipt.read_bytes(), old)
+        self.assertEqual(list(receipt.parent.iterdir()), [receipt])
 
 
 if __name__ == '__main__':

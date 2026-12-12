@@ -88,21 +88,25 @@ def main():
     assets = {name[4:]: hashlib.sha256(data).hexdigest() for name, data in files.items() if name.startswith('web/public/assets/')}
     if assets != compiled_assets:
         raise ValueError('Production assets differ from the successful front-end build')
-    assert file_sha256(LEGACY) == LEGACY_SHA
+    if file_sha256(LEGACY) != LEGACY_SHA:
+        raise ValueError('Original adapter package SHA-256 mismatch')
     with tarfile.open(LEGACY) as old:
         old_manifest = json.load(old.extractfile('release.json'))
         for name, checksum in old_manifest['files'].items():
             if name.startswith('web/ir/adapters/'):
                 data = old.extractfile(name).read()
-                assert hashlib.sha256(data).hexdigest() == checksum
+                if hashlib.sha256(data).hexdigest() != checksum:
+                    raise ValueError(f'Original adapter SHA-256 mismatch: {name}')
                 files[name] = data
     versions = json.loads(files['web/ir/adapters/versions.json'])
-    assert all(row['backend_commit'] == old_manifest['backend_commit'] for row in versions['items'])
+    if any(row['backend_commit'] != old_manifest['backend_commit'] for row in versions['items']):
+        raise ValueError('Original adapter commit mismatch')
     if git(BACKEND, 'status', '--porcelain', '--', 'scripts/build_release.py'):
         raise ValueError('Commit the adapter verifier before publishing')
     verify_adapters = runpy.run_path(str(BACKEND / 'scripts/build_release.py'))['java_adapter_assets']
     extra_files, extra_items = verify_adapters(BACKEND, args.beatoraja_089_verification, {BEATORAJA_089})
-    assert len(extra_items) == 1 and not files.keys() & extra_files.keys()
+    if len(extra_items) != 1 or files.keys() & extra_files.keys():
+        raise ValueError('Expected a single additional adapter with separate files')
     files.update(extra_files)
     versions['items'].extend(extra_items)
     files['web/ir/adapters/versions.json'] = json.dumps(versions, ensure_ascii=False, indent=2).encode()
@@ -133,12 +137,13 @@ def main():
     }
     files['runtime-files.json'] = file_map
     files['release.json'] = json.dumps(manifest, ensure_ascii=False, indent=2).encode()
-    assert len(files['release.json']) < 1024 * 1024, 'The fixed maintenance helper caps release metadata at 1 MiB'
+    if len(files['release.json']) >= 1024 * 1024:
+        raise ValueError('The fixed maintenance helper caps release metadata at 1 MiB')
     args.output.mkdir(parents=True, exist_ok=False)
     package = args.output / ('oms-native-' + manifest['release_id'] + '.tar.gz')
     package.write_bytes(tar_bytes(files))
     (args.output / 'release.json').write_bytes(files['release.json'])
-    receipt = {'release_id': manifest['release_id'], 'package': package.name, 'bytes': package.stat().st_size, 'sha256': file_sha256(package), 'runtime_file_count': len(files) - 1, 'adapter_source': manifest['adapter_source']}
+    receipt = {'release_id': manifest['release_id'], 'package': package.name, 'bytes': package.stat().st_size, 'sha256': file_sha256(package), 'runtime_file_count': manifest['files_manifest']['count'], 'adapter_source': manifest['adapter_source']}
     (args.output / 'package-receipt.json').write_text(json.dumps(receipt, indent=2))
     print(json.dumps(receipt))
 

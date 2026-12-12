@@ -30,6 +30,11 @@ if tuple(map(int,metadata.version("certifi").split("."))) < (2026,10,19):
 '''
 
 
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
 def install_python(backend, wheelhouse):
     uv = '/opt/oms-ir/tools/uv-0.13.4/uv'
     venv = backend / '.venv'
@@ -65,12 +70,14 @@ if args.wheelhouse is not None and not args.wheelhouse.is_dir():
     parser.error('--wheelhouse must point to a local directory')
 reference = args.reference_release
 if reference is not None:
-    assert reference.parent == Path('/opt/oms-ir/releases') and re.fullmatch(r'[0-9a-f]{12}-[0-9a-f]{12}', reference.name)
-    assert reference.resolve() == reference and not reference.is_symlink() and (reference / '.ready').is_file()
-    assert Path('/opt/oms-ir/current').resolve() == reference
+    require(reference.parent == Path('/opt/oms-ir/releases') and re.fullmatch(r'[0-9a-f]{12}-[0-9a-f]{12}', reference.name),
+            'Invalid reference release path')
+    require(reference.resolve() == reference and not reference.is_symlink() and (reference / '.ready').is_file(),
+            'Reference release must be a prepared directory')
+    require(Path('/opt/oms-ir/current').resolve() == reference, 'Reference release is no longer current')
 linked_bytes = 0
 copied_bytes = 0
-assert file_sha256(args.package) == args.package_sha256
+require(file_sha256(args.package) == args.package_sha256, 'Package SHA-256 mismatch')
 with tarfile.open(args.package) as archive:
     entries = archive.getmembers()
     if len({e.name for e in entries}) != len(entries):
@@ -79,15 +86,18 @@ with tarfile.open(args.package) as archive:
         path = PurePosixPath(entry.name)
         if not entry.isfile() or path.is_absolute() or '..' in path.parts or entry.size > 64 * 1024 * 1024:
             raise ValueError('No links, special files or unbounded files in a release')
+    require(archive.getmember('release.json').size < 1024 * 1024, 'Release metadata exceeds the helper limit')
     manifest = json.load(archive.extractfile('release.json'))
-    assert archive.getmember('release.json').size < 1024 * 1024
     binding = manifest['files_manifest']
-    assert binding['path'] == 'runtime-files.json'
+    require(binding['path'] == 'runtime-files.json', 'Unexpected runtime manifest name')
     file_map_bytes = archive.extractfile(binding['path']).read()
-    assert len(file_map_bytes) == binding['bytes'] and hashlib.sha256(file_map_bytes).hexdigest() == binding['sha256']
+    require(len(file_map_bytes) == binding['bytes'] and hashlib.sha256(file_map_bytes).hexdigest() == binding['sha256'],
+            'Runtime manifest size or SHA-256 mismatch')
     file_map = json.loads(file_map_bytes)
-    assert len(file_map['files']) == binding['count'] and set(file_map['files']) == set(file_map['file_bytes'])
-    assert manifest['format'] == 3 and manifest['runtime_kind'] == 'native-osu-web-1' and manifest['database_schema_version'] == 3
+    require(len(file_map['files']) == binding['count'] and set(file_map['files']) == set(file_map['file_bytes']),
+            'Runtime file count or size index mismatch')
+    require(manifest['format'] == 3 and manifest['runtime_kind'] == 'native-osu-web-1' and manifest['database_schema_version'] == 3,
+            'Unsupported release format, runtime or database schema')
     # Validate the bytes before creating any release/runtime directory. Old
     # application rollback must retain a patched runtime, not reactivate 8.5.11.
     php = inspect_runtime(args.php_runtime, manifest['php_runtime'])
@@ -95,11 +105,13 @@ with tarfile.open(args.package) as archive:
     # runtime/release files. App rollback must retain this shared security floor.
     subprocess.run([str(PYTHON_EXECUTABLE), '-c', PYTHON_RUNTIME_GUARD, str(PYTHON_RUNTIME)], check=True)
     rid = manifest['release_id']
-    assert re.fullmatch(r'[0-9a-f]{12}-[0-9a-f]{12}', rid)
+    require(re.fullmatch(r'[0-9a-f]{12}-[0-9a-f]{12}', rid), 'Invalid release identifier')
     for key in ('backend_commit', 'website_commit', 'client_commit'):
-        assert re.fullmatch(r'[0-9a-f]{40}', manifest[key])
-    assert rid == manifest['backend_commit'][:12] + '-' + manifest['website_commit'][:12]
-    assert {e.name for e in entries} == {'release.json', 'runtime-files.json', *file_map['files']}
+        require(re.fullmatch(r'[0-9a-f]{40}', manifest[key]), f'Invalid commit for {key}')
+    require(rid == manifest['backend_commit'][:12] + '-' + manifest['website_commit'][:12],
+            'Release identifier differs from the pinned commits')
+    require({e.name for e in entries} == {'release.json', 'runtime-files.json', *file_map['files']},
+            'Package members differ from the runtime manifest')
     for name, checksum in file_map['files'].items():
         allowed = name.startswith(('backend/oms_ir/', 'backend/deploy/', 'backend/scripts/', 'web/app/', 'web/config/', 'web/routes/', 'web/bootstrap/', 'web/resources/views/', 'web/resources/lang/', 'web/resources/oms/', 'web/deploy/', 'web/scripts/', 'web/vendor/', 'web/public/assets/', 'web/public/images/', 'web/ir/adapters/')) or name in {
             'backend/pyproject.toml', 'backend/uv.lock', 'backend/adapters/sdk-manifest.json',
@@ -107,30 +119,38 @@ with tarfile.open(args.package) as archive:
             'web/public/index.php', 'web/public/favicon.ico', 'web/public/site.webmanifest', 'web/public/oms-web-source.tar.gz',
             'web/public/omsir-openlr2.example.json',
         }
-        assert allowed and '/.env' not in name and '/node_modules/' not in name and '/.dev-cache/' not in name and not name.startswith('web/bootstrap/cache/')
+        require(allowed and '/.env' not in name and '/node_modules/' not in name and '/.dev-cache/' not in name and not name.startswith('web/bootstrap/cache/'),
+                f'Disallowed runtime file: {name}')
         data = archive.extractfile(name).read()
-        assert len(data) == file_map['file_bytes'][name] and hashlib.sha256(data).hexdigest() == checksum
+        require(len(data) == file_map['file_bytes'][name] and hashlib.sha256(data).hexdigest() == checksum,
+                f'Runtime size or SHA-256 mismatch: {name}')
     versions = json.load(archive.extractfile('web/ir/adapters/versions.json'))
-    assert not manifest['adapter_source']['artifacts_rebuilt']
+    require(not manifest['adapter_source']['artifacts_rebuilt'], 'Release must use verified adapter binaries')
     source = manifest['adapter_source']
     supplemental = source.get('supplemental', {})
-    assert set(supplemental) <= {'beatoraja-089'}
+    require(set(supplemental) <= {'beatoraja-089'}, 'Unrecognized additional adapter')
     items = {item['target']: item for item in versions['items']}
-    assert len(items) == len(versions['items']) and supplemental.keys() <= items.keys()
+    require(len(items) == len(versions['items']) and supplemental.keys() <= items.keys(),
+            'Duplicate or missing adapter target')
     for target, item in items.items():
-        assert item['backend_commit'] == supplemental.get(target, source['backend_commit'])
-        assert file_map['files']['web/ir/adapters/' + item['file']] == item['sha256']
+        require(item['backend_commit'] == supplemental.get(target, source['backend_commit']),
+                f'Adapter commit mismatch: {target}')
+        require(file_map['files']['web/ir/adapters/' + item['file']] == item['sha256'],
+                f'Adapter SHA-256 mismatch: {target}')
         if target in supplemental:
-            assert re.fullmatch(r'[0-9a-f]{40}', supplemental[target])
-            assert item['source'] == 'beatoraja' and item['client_version'] == '0.8.9'
-            assert item['file'] == 'omsir-beatoraja-0.8.9-0.1.0.jar'
+            require(re.fullmatch(r'[0-9a-f]{40}', supplemental[target]), f'Invalid supplemental commit: {target}')
+            require(item['source'] == 'beatoraja' and item['client_version'] == '0.8.9',
+                    'Unexpected supplemental adapter version')
+            require(item['file'] == 'omsir-beatoraja-0.8.9-0.1.0.jar', 'Unexpected supplemental adapter filename')
             sdk = json.load(archive.extractfile('backend/adapters/sdk-manifest.json'))
             pinned = next(entry for entry in sdk['java'] if entry['target'] == target)
-            assert item['provider'] == pinned['class_name'] and item['sdk_sha256'] == pinned['jar_sha256']
+            require(item['provider'] == pinned['class_name'] and item['sdk_sha256'] == pinned['jar_sha256'],
+                    'Supplemental adapter differs from the pinned SDK')
     public = manifest['public_archive']
     projection = Path('/opt/oms-ir/archives') / (public['projection_version'] + '.db')
-    assert not projection.is_symlink() and projection.stat().st_size == public['bytes']
-    assert file_sha256(projection) == public['sha256']
+    require(not projection.is_symlink() and projection.stat().st_size == public['bytes'],
+            'Invalid public archive path or size')
+    require(file_sha256(projection) == public['sha256'], 'Public archive SHA-256 mismatch')
     runtime = Path('/opt/oms-web/runtime') / ('php85-' + php['sha256'][:12])
     if not runtime.exists():
         runtime.mkdir(parents=True)
@@ -141,12 +161,14 @@ with tarfile.open(args.package) as archive:
             members = php_archive.getmembers()
             for entry in members:
                 p = PurePosixPath(entry.name)
-                assert not p.is_absolute() and '..' not in p.parts and (entry.isfile() or entry.isdir() or entry.issym())
-                assert not entry.islnk()
+                require(not p.is_absolute() and '..' not in p.parts and (entry.isfile() or entry.isdir() or entry.issym()),
+                        'Invalid entry in the PHP runtime')
+                require(not entry.islnk(), 'Hard links are not supported in the PHP runtime')
                 if entry.issym():
                     continue
                 target = runtime / entry.name
-                assert not any(parent.is_symlink() for parent in target.parents if parent != runtime.parent)
+                require(not any(parent.is_symlink() for parent in target.parents if parent != runtime.parent),
+                        'PHP extraction path goes through a symlink')
             for entry in members:
                 if entry.isdir():
                     (runtime / entry.name).mkdir(parents=True, exist_ok=True)
@@ -162,7 +184,7 @@ with tarfile.open(args.package) as archive:
                     target.symlink_to(entry.linkname)
         (runtime / '.package-sha256').write_text(php['sha256'] + '\n')
     else:
-        assert (runtime / '.package-sha256').read_text().strip() == php['sha256']
+        require((runtime / '.package-sha256').read_text().strip() == php['sha256'], 'Installed PHP package SHA-256 mismatch')
     destination = Path('/opt/oms-ir/releases') / rid
     destination.mkdir()
     for entry in entries:
