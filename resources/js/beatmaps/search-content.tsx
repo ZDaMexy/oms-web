@@ -27,6 +27,10 @@ export function SearchContent({query,mode,update}:Props) {
       const sid = BigInt(value);
       if (sid > BigInt(0) && sid <= BigInt(2147483647)) { Turbo.visit('/beatmaps?' + new URLSearchParams({ ruleset: mode, sid: sid.toString() })); return; }
     }
+    if (value === params.get('q') && page === '1' && params.get('cursor') === '0') {
+      result.retry?.();
+      return;
+    }
     update({q:value,cursor:'0',page:'1'});
   };
   return <>
@@ -50,7 +54,7 @@ export function SearchContent({query,mode,update}:Props) {
     </div></div>
     <div className='js-sticky-header'/>
     <div className='osu-page'><div className='beatmapsets'><div className='beatmapsets__content'>
-      <Status error={result.error} ready={result.data!=null}/>
+      <Status error={result.error} retry={result.retry} ready={result.data!=null}/>
       {result.data!=null && <>
         <div className='beatmapsets__toolbar'>{sourceNames[source]??source} · {result.data.total==null?'第 '+result.data.page+' 页':`${result.data.total.toLocaleString('zh-CN')} ${result.data.total_basis==='source-chart-rows'?'张谱面':'个谱包'}`}</div>
         {result.data.source_status.filter(status=>status.status!=='ok').map(status=><p key={status.source} role='status'>{sourceNames[status.source]??status.source}：{status.message??status.status}</p>)}

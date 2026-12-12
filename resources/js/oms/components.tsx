@@ -5,8 +5,11 @@ import { useApi } from './api';
 import { keys, sourceNames } from './page';
 import { Lamp, Ruleset, Source } from './types';
 
-export function Status({ error, ready }: { error?: string; ready: boolean }) {
-  if (error != null) return <p role='alert' className='beatmapset-scoreboard__notice'>{error}</p>;
+export function Status({ error, ready, retry }: { error?: string; ready: boolean; retry?: () => void }) {
+  if (error != null) return <p role='alert' className='beatmapset-scoreboard__notice'>
+    {error}
+    {retry != null && <button type='button' className='beatmapset-scoreboard__retry' onClick={retry}>重试</button>}
+  </p>;
   if (!ready) return <p className='beatmapset-scoreboard__notice' role='status'><Spinner /> 正在加载…</p>;
   return null;
 }

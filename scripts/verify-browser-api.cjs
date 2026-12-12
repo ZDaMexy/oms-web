@@ -216,6 +216,35 @@ async function publicReadsSurviveIdentityChanges() {
   b.finish();
 }
 
+async function retryFailedSearch() {
+  const b = browser();
+  const original = '/catalog/search?source=616&page=2&cursor=40&q=day';
+  let endpoint = original;
+  const hook = b.hook(() => b.api.useApi(endpoint, undefined, 'public'));
+  b.expect(original, 502, { error: { code: 'catalog_source_failed', message: '616 offline' } });
+  hook.render();
+  await turn();
+  assert.equal(hook.render().error, '616 offline');
+  assert.equal(b.calls.length, 1, 'Rendering the error must not retry');
+  const late = deferred();
+  b.pending(original, () => late.promise);
+  hook.output.retry();
+  assert.equal(hook.render().error, undefined);
+  assert.equal(hook.output.retry, undefined);
+  assert.equal(b.calls.length, 2, 'One manual retry must use the original query');
+  endpoint = '/catalog/search?source=ginger&page=1&q=day';
+  b.expect(endpoint, 200, { total: 2 });
+  hook.render();
+  assert.equal(b.calls[1].signal.aborted, true);
+  await turn();
+  late.resolve(json(200, { total: 30 }));
+  await turn();
+  assert.equal(hook.render().data.total, 2, 'A late retry must not replace the selected source');
+  assert.equal(hook.output.retry, undefined);
+  hook.dispose();
+  b.finish();
+}
+
 async function accountReadsDiscardLateResponses() {
   const b = browser();
   const old = deferred();
@@ -300,6 +329,7 @@ async function singleDownloadResolution() {
   await expiredCookieAndActorProtection();
   await sameActorCanRetry();
   await publicReadsSurviveIdentityChanges();
+  await retryFailedSearch();
   await accountReadsDiscardLateResponses();
   await publicSsrAndScopeChanges();
   await singleDownloadResolution();

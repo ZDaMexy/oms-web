@@ -61,7 +61,12 @@ export function IrSearchContent({ query, update, initial }: Props) {
             </option>)}
           </select>
         </label>
-        <form className='difficulty-tables__search' onSubmit={event => { event.preventDefault(); update({ q: text.trim(), page: '1' }); }}>
+        <form className='difficulty-tables__search' onSubmit={event => {
+          event.preventDefault();
+          const value = text.trim();
+          if (value === q && page === '1') result.retry?.();
+          else update({ q: value, page: '1' });
+        }}>
           <input aria-label='搜索表内曲目' type='search' maxLength={200} disabled={table == null} value={text} onChange={event => setText(event.target.value)} placeholder='在这张表中搜索曲名或作者'/>
           <button type='submit' disabled={table == null} aria-label='搜索表内曲目'><span className='fas fa-search'/></button>
         </form>
@@ -77,7 +82,7 @@ export function IrSearchContent({ query, update, initial }: Props) {
               className={'difficulty-tables__initial' + (value === letter ? ' difficulty-tables__initial--active' : '')}
               onClick={() => update({ initial: value || null, page: '1' })}>{value === '' ? '全部' : initialName(value)}</button>)}
           </nav>
-          <Status error={result.error} ready={result.data != null}/>
+          <Status error={result.error} retry={result.retry} ready={result.data != null}/>
           {result.data != null && <>
             <p className='difficulty-tables__count'>{result.data.total.toLocaleString('zh-CN')} 项 · 按曲名排序{letter === '' ? '' : ' · ' + initialName(letter)}</p>
             <div className='difficulty-tables__rows'>

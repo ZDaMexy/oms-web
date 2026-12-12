@@ -10,16 +10,20 @@ export function useQuery() {
   const [query, setQuery] = useState(new URLSearchParams((window.newUrl ?? location).search));
   useEffect(() => {
     const changed = () => setQuery(new URLSearchParams(location.search));
-    window.addEventListener('popstate', changed);
+    // Turbo restores its entries with a new React tree. The outgoing tree must not fetch that URL too.
+    const popped = (event: PopStateEvent) => { if (event.state?.turbo == null) changed(); };
+    window.addEventListener('popstate', popped);
     window.addEventListener('oms:query', changed);
-    return () => { window.removeEventListener('popstate', changed); window.removeEventListener('oms:query', changed); };
+    return () => { window.removeEventListener('popstate', popped); window.removeEventListener('oms:query', changed); };
   }, []);
   const update = (changes: Record<string, string | null>, reset = true) => {
     const next = new URLSearchParams(location.search);
+    const previous = next.toString();
     for (const [name, value] of Object.entries(changes)) {
       if (value == null) next.delete(name); else next.set(name, value);
     }
     if (reset && !('page' in changes)) next.set('page', '1');
+    if (next.toString() === previous) return;
     history.pushState(history.state, '', `${location.pathname}?${next}${location.hash}`);
     window.dispatchEvent(new Event('oms:query'));
   };

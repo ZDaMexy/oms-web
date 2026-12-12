@@ -181,9 +181,10 @@ export function useSession() {
   }, []);
   return session;
 }
-export function useApi<T>(path: string | null, initial?: T, scope: 'account' | 'public' = 'account'): { key: string; data?: T; error?: string } {
+export function useApi<T>(path: string | null, initial?: T, scope: 'account' | 'public' = 'account'): { key: string; data?: T; error?: string; retry?: () => void } {
   const current = useSession();
-  const key = JSON.stringify([path, scope === 'public' ? null : current.revision]);
+  const [attempt, setAttempt] = useState(0);
+  const key = JSON.stringify([path, scope === 'public' ? null : current.revision, attempt]);
   const seeded = useRef(initial == null ? null : key);
   const [value, setValue] = useState<{ key: string; data?: T; error?: string }>({ key, data: initial });
   useEffect(() => {
@@ -198,5 +199,6 @@ export function useApi<T>(path: string | null, initial?: T, scope: 'account' | '
     );
     return () => cancel.abort();
   }, [key, path]);
-  return value.key === key ? value : { key };
+  if (value.key !== key) return { key };
+  return value.error == null ? value : { ...value, retry: () => setAttempt(attempt + 1) };
 }
