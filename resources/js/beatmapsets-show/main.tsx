@@ -15,12 +15,10 @@ export default function Main(_props: {container:HTMLElement}) {
   const initial=pageData<{context:{ruleset?:'bms'|'mania';md5?:string;sha256?:string;sid?:number;ir_only?:boolean};catalog?:BmsDetail|ManiaDetail;chart?:IrChart;table_chart?:DifficultyTableChart & {md5:string};difficulty_table?:DifficultyTable}>().data;
   const [query,update]=useQuery();
   const irOnly=initial.context.ir_only===true;
-  const requestedBid = !irOnly && (initial.context.ruleset ?? ruleset(query)) === 'mania' ? query.get('bid') : null;
+  const mode = initial.context.ruleset ?? ruleset(query);
+  const requestedBid = !irOnly && mode === 'mania' ? query.get('bid') : null;
   const explicitMd5 = requestedBid == null ? initial.context.md5 ?? query.get('md5') : null;
   const tableChart=initial.table_chart;
-  const irMetadata=useApi<IrChart>(irOnly&&initial.chart==null&&tableChart==null&&explicitMd5!=null?'/api/ir/v2/charts/'+explicitMd5:null, undefined, 'public');
-  const ir=initial.chart??irMetadata.data;
-  const mode=irOnly?ir?.ruleset??initial.context.ruleset??ruleset(query):initial.context.ruleset??ruleset(query);
   const sid=initial.context.sid??query.get('sid');
   const sha256=initial.context.sha256??query.get('sha256');
   const endpoint=mode==='bms'&&explicitMd5?'/api/ir/v1/catalog/bms/'+explicitMd5+(sha256==null?'':'?'+new URLSearchParams({sha256})):mode==='mania'&&sid?'/api/ir/v1/catalog/mania/sets/'+sid:null;
@@ -38,6 +36,13 @@ export default function Main(_props: {container:HTMLElement}) {
       ? '原谱与所选谱包或难度不符，无法显示对应的成绩榜。'
       : identity.error;
   const md5 = explicitMd5 ?? (identityError == null ? identity.data?.chart.md5 ?? null : null);
+  const needsChart = tableChart == null && (irOnly || mode === 'mania');
+  const irMetadata = useApi<IrChart>(needsChart && md5 != null ? '/api/ir/v2/charts/' + md5 : null, initial.chart, 'public');
+  const ir = irMetadata.data;
+  // /ir can identify a chart by MD5 alone. A catalogue or client link specifies the expected ruleset.
+  const boardMode = irOnly && tableChart == null ? (query.has('ruleset') ? ruleset(query) : ir?.ruleset ?? mode) : mode;
+  const mismatch = ir != null && (ir.chart?.md5 !== md5 || ir.ruleset !== boardMode);
+  const showIr = irOnly || (mode === 'mania' && sid == null && explicitMd5 != null);
   const tableQuery=new URLSearchParams();
   if(initial.difficulty_table!=null) {
     tableQuery.set('table',initial.difficulty_table.id);
@@ -47,15 +52,19 @@ export default function Main(_props: {container:HTMLElement}) {
   return <div className='osu-layout osu-layout--full'>
     <HeaderV4 theme='beatmapset' links={[{title:irOnly?'谱面榜':'谱面',url:irOnly?'/ir'+(initial.difficulty_table==null?'':'?'+tableQuery):'/beatmapsets'},{title:'详情',url:location.pathname+location.search,active:true}]}/>
     <div className='osu-page osu-page--generic-compact'>
-      {irOnly?tableChart!=null?<>
+      {showIr?tableChart!=null?<>
         <IrHeader detail={{ruleset:'bms',chart:{md5:tableChart.md5,sha256:null,title:tableChart.title,artist:tableChart.artist,difficulty:tableChart.level==null||tableChart.level===''?null:(initial.difficulty_table?.symbol??'')+tableChart.level}}}/>
         <p className='difficulty-tables__provenance'>难度表 · {initial.difficulty_table!.name}</p>
-      </>:<><Status error={irMetadata.error} ready={ir!=null}/>{ir!=null&&<><IrHeader detail={ir}/><IrInfo detail={ir}/></>}</>:
-        <>{endpoint==null?<p>{mode==='mania'&&md5!=null?'这张谱面尚未找到对应的 Sayobot 谱包。':'请从谱面列表选择一张谱面。'}</p>:<Status error={metadata.error} retry={metadata.retry} ready={detail!=null}/>}
+      </>:ir != null && !mismatch && <><IrHeader detail={ir}/><IrInfo detail={ir}/></>:
+        <>{endpoint==null?<p>请从谱面列表选择一张谱面。</p>:<Status error={metadata.error} retry={metadata.retry} ready={detail!=null}/>}
           {detail!=null&&<><Header detail={detail} md5={md5} sha256={sha256} selectedSource={query.get('download_source')} onSource={source=>update({download_source:source})}
             selectedBid={selectedBid} onBid={bid=>update({bid,md5:null,group:null,condition:null})}/><Info detail={detail}/></>}</>}
       <div className='user-profile-pages user-profile-pages--no-tabs'>
-        {md5!=null?(!irOnly||ir!=null||tableChart!=null)&&<div className='page-extra'><ScoreboardMain key={md5} md5={md5} mode={mode}/></div>
+        {md5!=null?<div className='page-extra'>
+          {needsChart && (ir == null || mismatch)
+            ? <Status error={mismatch ? '谱面或玩法与链接不符，请核对所选难度。' : irMetadata.error} ready={false} retry={irMetadata.retry}/>
+            : <ScoreboardMain key={md5} md5={md5} mode={boardMode} groups={ir?.groups}/>}
+        </div>
           :selectedBid!=null||identityError!=null?<div className='page-extra page-extra--compact'><Status error={identityError} retry={identity.retry} ready={false}/></div>:null}
       </div>
     </div>

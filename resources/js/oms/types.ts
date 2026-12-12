@@ -94,6 +94,7 @@ export interface BoardRow {
 }
 export interface ScoreMod { acronym: string; settings: Record<string, unknown> }
 export interface Board extends Page<BoardRow> {
+  chart: { md5: string }; ruleset: 'bms'; mode: 'reference' | 'comparable';
   me: BoardRow | null; selected_sources: string[]; conditions: {id: string; label: string}[]; notice: string;
 }
 export interface RankingRow { rank: number; user: User; value: string; public_chart_count: number; public_best_count: number }

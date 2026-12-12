@@ -23,6 +23,7 @@
   overflow-x: auto;
 
   &--oms {
+    container-type: inline-size;
     margin-right: 0;
     font-variant-numeric: tabular-nums;
     border-radius: 5px;
@@ -57,6 +58,18 @@
       .score-lamp { padding: 2px 5px; font-size: 9px; }
     }
     .@{_top}__score small { display: inline; font-size: 11px; font-weight: 400; color: hsl(var(--hsl-f1)); }
+
+    @container (max-width: 899px) {
+      .@{_top}__cell--details,
+      .@{_top}__header--details {
+        position: sticky;
+        right: 0;
+        z-index: 1;
+      }
+
+      .@{_top}__header--details { background: hsl(var(--hsl-b5)); }
+      .@{_top}__expand { width: 36px; min-height: 36px; }
+    }
   }
 
   &__score { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -73,6 +86,13 @@
   }
 
   &__record-details {
+    // Keep the expanded record readable at either end of the horizontally scrolling table.
+    position: sticky;
+    left: 0;
+    width: 100cqi;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
     padding: 16px 20px;
     background: hsl(var(--hsl-b4));
     border-radius: 4px;
@@ -86,6 +106,11 @@
     margin: 0 0 14px;
     dt { font-size: 10px; color: hsl(var(--hsl-f1)); font-weight: 400; margin-bottom: 3px; }
     dd { margin: 0; overflow-wrap: anywhere; }
+  }
+
+  @container (max-width: 540px) {
+    &__record-details { padding: 12px; }
+    &__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
   }
 
   &__best-lamps { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0; align-items: center; }

@@ -256,6 +256,106 @@ function catalogDifficultyLinks() {
   assert.match(renderStats({ notes: 0, star_rating: 0 }, 'mania'), /物量.*0.*星数.*0/);
 }
 
+function chartBoardIdentity() {
+  const react = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const md5 = 'a'.repeat(32);
+  const group = { id: 'b'.repeat(64), label: '4K' };
+  const chart = { ruleset: 'mania', chart: { md5, title: 'Four Keys' }, groups: [group] };
+  const board = { ...chart, group, page: 1, limit: 20, total: 1, items: [{ rank: 1 }] };
+  const ignore = () => null;
+  const page = {};
+  vm.runInNewContext(compile('oms/page.ts'), { URLSearchParams, require: () => react, exports: page });
+  const details = compile('beatmapsets-show/main.tsx');
+  const scores = compile('beatmapsets-show/scoreboard/main.tsx');
+
+  function show({ info = chart, data = board, query = '', server = false } = {}) {
+    const requests = [];
+    const modules = {
+      react,
+      'components/header-v4': { default: ignore },
+      'oms/api': { useApi(path, initial) {
+        if (path == null || initial != null) return { data: initial };
+        requests.push(path);
+        if (path === '/api/ir/v2/charts/' + md5) return { data: info };
+        if (path.startsWith('/api/ir/v1/multisource/scores/chart/' + md5 + '?')) return { data };
+        if (path.startsWith('/api/ir/v1/scores/chart/' + md5 + '?')) return { data };
+        throw new Error('Unexpected request ' + path);
+      } },
+      'oms/components': {
+        Paginator: ignore, Sources: ignore,
+        Status: ({ error, ready }) => error ?? (ready ? null : 'loading'),
+      },
+      'oms/page': {
+        ruleset: page.ruleset,
+        useQuery: () => [new URLSearchParams(query), ignore],
+        pageData: () => ({ data: { context: { ruleset: server ? 'bms' : 'mania', md5, ir_only: server }, chart: server ? info : undefined } }),
+      },
+      './header': { default: ignore, IrHeader: ({ detail }) => detail.chart.title },
+      './info': { default: ignore, IrInfo: ignore },
+      './table': { default: () => 'score rows', ScoreHighlights: () => 'score highlights' },
+      './scoreboard/main': {},
+    };
+    const context = { URLSearchParams, location: { pathname: '/beatmaps', search: '' }, require: name => modules[name] };
+    vm.runInNewContext(scores, { ...context, exports: modules['./scoreboard/main'] });
+    const main = {};
+    vm.runInNewContext(details, { ...context, exports: main });
+    const html = renderToStaticMarkup(react.createElement(main.default));
+    return { requests, html };
+  }
+
+  const conflict = show({ info: { ...chart, ruleset: 'bms' }, data: { ...board, ruleset: 'bms' } });
+  assert.doesNotMatch(conflict.html, /score rows|score highlights|总分排名/);
+  assert.match(conflict.html, /不符/);
+  assert.equal(conflict.requests.length, 1);
+  const normal = show();
+  assert.match(normal.html, /Four Keys.*总分排名.*score rows/);
+  assert.equal(normal.requests.length, 2);
+  const seeded = show({ server: true });
+  assert.match(seeded.html, /Four Keys.*score rows/);
+  assert.deepEqual(seeded.requests, normal.requests.slice(1), 'Use the public chart that is already in the page');
+  for (const invalid of [{ ruleset: 'bms' }, { chart: { md5: 'd'.repeat(32) } }, { group: { id: 'e'.repeat(64) } }]) {
+    const response = show({ data: { ...board, ...invalid } });
+    assert.doesNotMatch(response.html, /score rows|score highlights|总分排名/);
+    assert.match(response.html, /不符/);
+  }
+  for (const missing of [{ info: { ...chart, groups: [] } }, { query: 'group=' + 'f'.repeat(64) }]) {
+    const result = show(missing);
+    assert.equal(result.requests.length, 1);
+    assert.doesNotMatch(result.html, /score rows|loading/);
+    assert.match(result.html, /计分条件/);
+  }
+
+  const hidden = show({ query: 'sources=' });
+  assert.match(hidden.html, /选择 OMS/);
+  assert.doesNotMatch(hidden.html, /score rows|loading/);
+  assert.equal(hidden.requests.length, 1);
+
+  const bms = { ...chart, ruleset: 'bms' };
+  const reference = { ...bms, mode: 'reference', conditions: [group], page: 1, limit: 20, total: 1, items: [{ rank: 1 }] };
+  const comparable = { ...reference, mode: 'comparable' };
+  const fromIr = (query, data = reference) => show({ server: true, info: bms, query, data });
+  const wrongMode = fromIr('ruleset=mania');
+  assert.match(wrongMode.html, /不符/);
+  assert.equal(wrongMode.requests.length, 0);
+  const noSource = fromIr('sources=', { ...reference, total: 0, items: [], conditions: [] });
+  assert.match(noSource.requests[0], /sources=$/);
+  assert.match(noSource.html, /选择客户端后查看成绩/);
+  const picker = fromIr('mode=comparable');
+  assert.equal(picker.requests.length, 1);
+  assert.match(picker.requests[0], /mode=reference&limit=1/);
+  assert.doesNotMatch(picker.html, /score rows|score highlights|loading/);
+  assert.match(picker.html, /选择一种条件/);
+  const choice = 'mode=comparable&condition=' + group.id;
+  assert.match(fromIr(choice, comparable).html, /EX SCORE 排名.*score rows/);
+  const removed = fromIr('mode=comparable&condition=gone', { ...comparable, total: 0, items: [] });
+  assert.match(removed.html, /比较条件不可用/);
+  assert.doesNotMatch(removed.html, /EX SCORE 排名|score highlights|loading/);
+  const wrongBoard = fromIr(choice);
+  assert.match(wrongBoard.html, /不符/);
+  assert.doesNotMatch(wrongBoard.html, /score rows|score highlights/);
+}
+
 async function retryFailedSearch() {
   const b = browser();
   const original = '/catalog/search?source=616&page=2&cursor=40&q=day';
@@ -377,6 +477,7 @@ async function singleDownloadResolution() {
 
 (async () => {
   catalogDifficultyLinks();
+  chartBoardIdentity();
   await anonymousNavigationAndFocus(true);
   await anonymousNavigationAndFocus(false);
   await loginLogoutAndFailure();
@@ -388,5 +489,5 @@ async function singleDownloadResolution() {
   await accountReadsDiscardLateResponses();
   await publicSsrAndScopeChanges();
   await singleDownloadResolution();
-  console.log('Browser regressions passed (catalog links, mocked session, request lifecycle, download resolution).');
+  console.log('Browser regressions passed (catalog links, board identity and conditions, mocked session, request lifecycle, download resolution).');
 })().catch(error => { console.error(error); process.exitCode = 1; });
