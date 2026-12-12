@@ -10,6 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Identify documentation-only branch pushes
+        if: github.event_name == 'push' && github.ref_type == 'branch' && !github.event.created
+        id: changes
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          # Compare the whole push. Without a base, keep the full build.
+          if git fetch --no-tags --depth=1 origin "$BASE" &&
+             git diff --quiet "$BASE" HEAD -- . ':!AGENTS.md' ':!OMS.md' ':!README.md' ':(exclude,glob)doc_md/**/*.md'; then
+            echo 'docs_only=true' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v6
         with:
           node-version-file: .node-version
@@ -20,13 +31,19 @@ jobs:
           extensions: intl, mbstring
           tools: composer:v2
           coverage: none
-      - run: composer install --no-dev --prefer-dist --no-progress
       - run: composer audit --locked --no-dev
-      - run: npm ci --no-fund
-      - run: npm audit --audit-level=high
-      - run: npm run typecheck
-      - run: npm run production
+      - run: npm audit --package-lock-only --audit-level=high
+        if: ${{ !cancelled() }}
+      - name: Install locked dependencies and check source
+        if: steps.changes.outputs.docs_only != 'true'
         env:
           NODE_OPTIONS: --max-old-space-size=1024
-      - run: find app config routes bootstrap -name '*.php' -print0 | xargs -0 -n1 php -l
-      - run: php artisan view:cache && php artisan route:list --json
+        shell: bash
+        run: |
+          composer install --no-dev --prefer-dist --no-progress
+          npm ci --no-fund --no-audit
+          npm run typecheck
+          npm run production
+          find app config routes bootstrap -name '*.php' -print0 | xargs -0 -n1 php -l
+          php artisan view:cache
+          php artisan route:list --json
