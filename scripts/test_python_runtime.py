@@ -85,24 +85,47 @@ class PythonRuntimeTests(unittest.TestCase):
             run_guard(code, version=(3, 12, 15))
 
     def test_real_sync_call_is_frozen_offline_and_uses_the_public_interpreter(self):
-        calls = []
-        statements = [statement for statement in TREE.body if isinstance(statement, ast.Expr)
-                      and isinstance(statement.value, ast.Call)
-                      and isinstance(statement.value.func, ast.Attribute)
-                      and isinstance(statement.value.func.value, ast.Name)
-                      and statement.value.func.value.id == "subprocess" and statement.value.func.attr == "run"]
-        namespace = {**CONSTANTS, "destination": Path("/test-release"), "os": SimpleNamespace(environ={"SYNTHETIC": "fixture"}),
-                     "subprocess": SimpleNamespace(run=lambda command, **options: calls.append((command, options)))}
-        exec(compile(ast.Module(body=statements, type_ignores=[]), str(SCRIPT), "exec"), namespace)
-        self.assertEqual(len(calls), 2)
-        command, options = calls[0]
-        self.assertEqual(command[0:2], ["/opt/oms-ir/tools/uv-0.13.4/uv", "sync"])
-        for flag in ("--offline", "--frozen", "--no-dev", "--no-editable", "--no-managed-python", "--no-python-downloads"):
-            self.assertIn(flag, command)
-        self.assertEqual(command[command.index("--python") + 1], str(PUBLIC_ROOT / "bin/python3"))
-        self.assertTrue(options["check"])
-        self.assertEqual(options["env"], {"SYNTHETIC": "fixture", "UV_CACHE_DIR": "/opt/oms-ir/cache"})
-        self.assertEqual(calls[1][0][2:], [CONSTANTS["PYTHON_ENVIRONMENT_GUARD"], str(PUBLIC_ROOT)])
+        definition, = [stmt for stmt in TREE.body if isinstance(stmt, ast.FunctionDef) and stmt.name == "install_python"]
+        namespace = {**CONSTANTS, "os": SimpleNamespace(environ={"UV_PROJECT_ENVIRONMENT": "/unrelated"}),
+                     "subprocess": subprocess}
+        exec(compile(ast.Module(body=[definition], type_ignores=[]), str(SCRIPT), "exec"), namespace)
+        backend = Path("/test-release/backend")
+        venv = backend / ".venv"
+        for wheels in (None, Path("/local/wheels")):
+            with self.subTest(wheels=wheels), patch.object(subprocess, "run") as run:
+                run.return_value.stdout = b"locked requirements with hashes"
+                namespace["install_python"](backend, wheels)
+                calls = run.call_args_list
+                self.assertEqual(len(calls), 2 if wheels is None else 5)
+                for call in calls[:-1]:
+                    cmd = call.args[0]
+                    self.assertEqual(cmd[0], "/opt/oms-ir/tools/uv-0.13.4/uv")
+                    self.assertTrue(call.kwargs["check"])
+                    self.assertEqual(call.kwargs["env"]["UV_CACHE_DIR"], "/opt/oms-ir/cache")
+                    self.assertEqual(call.kwargs["env"]["UV_PROJECT_ENVIRONMENT"], str(venv))
+                    for flag in ("--offline", "--no-managed-python", "--no-python-downloads"):
+                        self.assertIn(flag, cmd)
+                    if cmd[1] in ("export", "sync"):
+                        for flag in ("--frozen", "--no-dev", "--no-editable"):
+                            self.assertIn(flag, cmd)
+                        self.assertEqual(cmd[cmd.index("--project") + 1], str(backend))
+                    interpreter = venv / "bin/python" if cmd[1] == "pip" else PUBLIC_ROOT / "bin/python3"
+                    self.assertEqual(cmd[cmd.index("--python") + 1], str(interpreter))
+                if wheels is not None:
+                    export, create, install = [c.args[0] for c in calls[:3]]
+                    self.assertEqual(export[1], "export")
+                    self.assertIn("--no-emit-project", export)
+                    self.assertEqual((create[1], create[-1]), ("venv", str(venv)))
+                    self.assertEqual(install[1:3], ["pip", "sync"])
+                    self.assertIn("--no-index", install)
+                    self.assertIn("--require-hashes", install)
+                    self.assertEqual(install[install.index("--only-binary") + 1], ":all:")
+                    self.assertEqual(install[install.index("--find-links") + 1], str(wheels))
+                    self.assertEqual(calls[2].kwargs["input"], run.return_value.stdout)
+                self.assertEqual(calls[-2].args[0][1], "sync")
+                self.assertIn("--no-install-project", calls[-2].args[0])
+                run.assert_called_with([str(venv / "bin/python"), "-c", CONSTANTS["PYTHON_ENVIRONMENT_GUARD"],
+                                        str(PUBLIC_ROOT)], check=True)
         self.assertNotIn("3.12.15", SOURCE)
 
     def test_real_installer_rejects_old_python_before_creating_any_directory(self):

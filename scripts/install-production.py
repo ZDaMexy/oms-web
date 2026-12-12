@@ -29,6 +29,27 @@ if tuple(map(int,metadata.version("certifi").split("."))) < (2026,10,19):
     raise RuntimeError("certifi trust store needs security update")
 '''
 
+
+def install_python(backend, wheelhouse):
+    uv = '/opt/oms-ir/tools/uv-0.13.4/uv'
+    venv = backend / '.venv'
+    python = str(venv / 'bin/python')
+    env = {**os.environ, 'UV_CACHE_DIR': '/opt/oms-ir/cache', 'UV_PROJECT_ENVIRONMENT': str(venv)}
+    offline = ['--offline', '--no-managed-python', '--no-python-downloads']
+    project = ['--project', str(backend), '--frozen', '--no-dev', '--no-editable', '--python', str(PYTHON_EXECUTABLE)]
+    if wheelhouse is not None:
+        # Frozen registry URLs cannot be redirected to a directory with sync -f.
+        # Install only the locked wheels, then run the same final sync and guard.
+        requirements = subprocess.run([uv, 'export', *project, *offline, '--no-emit-project', '--no-header', '--no-annotate'],
+                                      env=env, check=True, stdout=subprocess.PIPE).stdout
+        subprocess.run([uv, 'venv', *offline, '--no-project', '--python', str(PYTHON_EXECUTABLE), str(venv)],
+                       env=env, check=True)
+        subprocess.run([uv, 'pip', 'sync', *offline, '--python', python, '--no-index', '--only-binary', ':all:',
+                        '--require-hashes', '--find-links', str(wheelhouse), '-'], env=env, check=True, input=requirements)
+    subprocess.run([uv, 'sync', *project, *offline, '--no-install-project'], env=env, check=True)
+    subprocess.run([python, '-c', PYTHON_ENVIRONMENT_GUARD, str(PYTHON_RUNTIME)], check=True)
+
+
 # Public immutable sources are read by the unprivileged PHP/Nginx user even
 # when the owner launches this installer from a private 0077 maintenance unit.
 os.umask(0o022)
@@ -38,7 +59,10 @@ parser.add_argument('--package', type=Path, required=True)
 parser.add_argument('--package-sha256', required=True)
 parser.add_argument('--php-runtime', type=Path, required=True)
 parser.add_argument('--reference-release', type=Path)
+parser.add_argument('--wheelhouse', type=Path, help='Local production wheels for a cold or incomplete offline cache')
 args = parser.parse_args()
+if args.wheelhouse is not None and not args.wheelhouse.is_dir():
+    parser.error('--wheelhouse must point to a local directory')
 reference = args.reference_release
 if reference is not None:
     assert reference.parent == Path('/opt/oms-ir/releases') and re.fullmatch(r'[0-9a-f]{12}-[0-9a-f]{12}', reference.name)
@@ -143,6 +167,8 @@ with tarfile.open(args.package) as archive:
     destination.mkdir()
     for entry in entries:
         target = destination / entry.name
+        # Reading a changed member twice can rewind the entire gzip stream.
+        payload = archive.extractfile(entry).read()
         target.parent.mkdir(parents=True, exist_ok=True)
         source = reference / entry.name if reference is not None else None
         # Immutable files with verified identical bytes may share disk blocks.
@@ -150,18 +176,17 @@ with tarfile.open(args.package) as archive:
         if (source is not None and source.is_file() and not source.is_symlink()
                 and source.stat().st_mode & 0o777 == 0o644
                 and source.stat().st_dev == target.parent.stat().st_dev
-                and file_sha256(source) == hashlib.sha256(archive.extractfile(entry).read()).hexdigest()):
+                and file_sha256(source) == hashlib.sha256(payload).hexdigest()):
             os.link(source, target)
             linked_bytes += entry.size
         else:
-            target.write_bytes(archive.extractfile(entry).read())
+            target.write_bytes(payload)
             target.chmod(0o644)
             copied_bytes += entry.size
+        del payload
     (destination / 'archive.db').symlink_to(projection)
     for path in ('bootstrap/cache', 'storage/framework/views', 'storage/framework/cache', 'storage/logs'):
         (destination / 'web' / path).mkdir(parents=True, exist_ok=True)
-subprocess.run(['/opt/oms-ir/tools/uv-0.13.4/uv', 'sync', '--project', str(destination / 'backend'), '--offline', '--frozen', '--no-dev', '--no-install-project', '--no-editable', '--no-managed-python', '--no-python-downloads', '--python', str(PYTHON_EXECUTABLE)], check=True,
-    env={**os.environ, 'UV_CACHE_DIR': '/opt/oms-ir/cache'})
-subprocess.run([str(destination / 'backend/.venv/bin/python'), '-c', PYTHON_ENVIRONMENT_GUARD, str(PYTHON_RUNTIME)], check=True)
+install_python(destination / 'backend', args.wheelhouse)
 (destination / '.ready').touch()
 print(json.dumps({'release': str(destination), 'runtime': str(runtime), 'linked_immutable_bytes': linked_bytes, 'copied_changed_bytes': copied_bytes, 'production_activated': False}))
