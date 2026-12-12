@@ -2,7 +2,7 @@
 // See the LICENCE file in the repository root for full licence text.
 
 import { CatalogSet } from 'oms/types';
-import { catalogChartUrl, keymodeLabel, sourceNames } from 'oms/page';
+import { catalogChartNames, catalogChartUrl, keymodeLabel, sourceNames } from 'oms/page';
 import * as React from 'react';
 import { formatBytes } from 'utils/html';
 import { urlPresence } from 'utils/css';
@@ -10,11 +10,12 @@ import { urlPresence } from 'utils/css';
 export default function BeatmapsetPanel({ beatmapset }: { beatmapset: CatalogSet }) {
   const mode = beatmapset.kind === 'mania-set' ? 'mania' : 'bms';
   const cover = <div className='beatmapset-cover beatmapset-cover--full' style={{ backgroundImage: urlPresence(beatmapset.cover_url) }} />;
+  const chartName = catalogChartNames(beatmapset.charts);
   const difficulties = beatmapset.charts.map((chart, index) => {
     const href = catalogChartUrl(chart, mode, beatmapset.sid);
     const label = <>
       <span className='beatmapset-panel__keymode'>{keymodeLabel(chart.keymode)}</span>
-      <span>{chart.difficulty ?? '难度名未知'}{chart.star_rating == null ? '' : ` · ${chart.star_rating.toFixed(2)}★（镜像）`}</span>
+      <span>{chartName(chart)}{chart.star_rating == null ? '' : ` · ${chart.star_rating.toFixed(2)}★（镜像）`}</span>
     </>;
     return href == null
       ? <span className='beatmapset-panel__extra-item' key={index}>{label}</span>

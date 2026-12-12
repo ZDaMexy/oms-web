@@ -3,15 +3,11 @@
 
 import { SearchFilter } from 'beatmaps/search-filter';
 import BigButton from 'components/big-button';
-import { catalogChartUrl, chartUrl, keymodeLabel, sourceNames } from 'oms/page';
+import { catalogChartNames, catalogChartUrl, chartUrl, keymodeLabel, sourceNames } from 'oms/page';
 import { bmsDownloadTarget, downloadBms, message } from 'oms/api';
 import { BmsDetail, Chart, IrChart, ManiaDetail } from 'oms/types';
 import * as React from 'react';
 import Stats, { chartStats } from './stats';
-
-function difficultyLabel(chart: Chart) {
-  return `${chart.difficulty ?? '难度名未知'} · ${keymodeLabel(chart.keymode)}${chart.star_rating == null ? '' : ' · ' + chart.star_rating.toFixed(2) + '★（镜像）'}`;
-}
 
 interface Props {detail:BmsDetail|ManiaDetail;md5:string|null;sha256:string|null;selectedSource:string|null;onSource:(source:string|null)=>void; selectedBid:string|null;onBid:(bid:string)=>void}
 export default function Header({detail,md5,sha256,selectedSource,onSource,selectedBid,onBid}:Props) {
@@ -34,6 +30,9 @@ export default function Header({detail,md5,sha256,selectedSource,onSource,select
   const chart=detail.ruleset==='bms'?detail.chart:detail.set.charts.find(item=>String(item.bid)===selectedBid);
   const cover=detail.ruleset==='bms'?candidate?.cover_url:detail.set.cover_url;
   const charts=detail.ruleset==='bms'?candidate?.charts:detail.set.charts;
+  const chartName = catalogChartNames(charts ?? []);
+  const difficultyLabel = (item: Chart) =>
+    `${chartName(item)} · ${keymodeLabel(item.keymode)}${item.star_rating == null ? '' : ' · ' + item.star_rating.toFixed(2) + '★（镜像）'}`;
   const stats = chartStats(chart, detail.ruleset);
   const automatic='/api/ir/v1/catalog/bms/'+md5+'/download'+(sha256==null?'':'?'+new URLSearchParams({sha256}));
   const candidateTarget = candidate?.eligible ? bmsDownloadTarget(candidate.package.download_url) : null;
@@ -101,7 +100,7 @@ export function IrHeader({detail}:{detail:Pick<IrChart, 'chart' | 'ruleset'>}) {
   const search = chartUrl(chart.md5,detail.ruleset,chart.sha256==null?{}:{sha256:chart.sha256});
   return <div className='beatmapset-header beatmapset-header--no-cover beatmapset-header--no-stats'>
     <div className='beatmapset-header__box beatmapset-header__box--main'>
-      {chart.difficulty!=null&&<div className='beatmapset-header__beatmap-picker-box'><span className='beatmapset-header__diff-name'>{chart.difficulty}</span></div>}
+      {chart.difficulty?.trim() && <div className='beatmapset-header__beatmap-picker-box'><span className='beatmapset-header__diff-name'>{chart.difficulty}</span></div>}
       <span className='beatmapset-header__details-text beatmapset-header__details-text--title'>{chart.title??'标题未知'}</span>
       <span className='beatmapset-header__details-text beatmapset-header__details-text--artist'>{chart.artist??'艺术家未知'}</span>
       {detail.ruleset==='bms'&&<div className='beatmapset-header__buttons'><BigButton href={search} modifiers='beatmapset-download' text={{top:'查找谱包',bottom:'Ginger Rush / 616'}} icon='fas fa-search'/></div>}

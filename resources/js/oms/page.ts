@@ -41,6 +41,24 @@ export function catalogChartUrl(chart: Chart, mode: Ruleset, sid: number | null)
   if (chart.md5 == null) return null;
   return chartUrl(chart.md5, mode, chart.sha256 == null ? {} : { sha256: chart.sha256 });
 }
+// Some archives identify charts by title and MD5 without a separate difficulty name.
+export function catalogChartNames(charts: Chart[]) {
+  const name = (chart: Chart) => chart.difficulty?.trim() || chart.title?.trim() || '难度名未知';
+  const key = (chart: Chart) => JSON.stringify([name(chart), chart.keymode, chart.star_rating?.toFixed(2)]);
+  const counts = new Map<string, number>();
+  for (const chart of charts) {
+    const id = key(chart);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+
+  return (chart: Chart) => {
+    const label = name(chart);
+    if ((counts.get(key(chart)) ?? 0) < 2) return label;
+    if (chart.bid != null) return `${label} · #${chart.bid}`;
+    return chart.md5 == null ? label : `${label} · MD5 ${chart.md5.slice(0, 8)}…`;
+  };
+}
+
 export function keymodeLabel(keymode: string | null) {
   return keymode == null ? '键型未知' : keymode.replace('mania_', '').replace('_', ' ').toUpperCase();
 }

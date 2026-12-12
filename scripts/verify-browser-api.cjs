@@ -238,6 +238,21 @@ function catalogDifficultyLinks() {
   const md5 = 'a'.repeat(32);
   const sha256 = 'b'.repeat(64);
   const bms = render({ kind: 'bms-package', source: 'ginger', detail_url: '/set', charts: [{ md5, sha256 }] });
+  const unnamed = [
+    { md5, sha256, keymode: 'bms_7k', title: 'Song [HYPER]', difficulty: '' },
+    { md5: 'c'.repeat(32), keymode: 'bms_7k', title: 'Song [NORMAL]', difficulty: null },
+    { md5: 'd'.repeat(32), keymode: 'bms_7k', title: 'Song [NORMAL]', difficulty: '  ' },
+    { md5: 'e'.repeat(32), keymode: 'bms_5k', title: 'Song [NORMAL]', difficulty: '' },
+    { md5: 'f'.repeat(32), keymode: 'bms_7k', title: 'Song', difficulty: 'ANOTHER' },
+  ];
+  const named = render({ kind: 'bms-package', source: 'ginger', detail_url: '/set', charts: unnamed });
+  assert.ok(named.includes('>Song [HYPER]<'), 'Empty difficulty should use the actual title');
+  assert.ok(named.includes('>Song [NORMAL]<'), 'Different key modes need no extra identifier');
+  for (const prefix of ['cccccccc', 'dddddddd']) assert.ok(named.includes('Song [NORMAL] · MD5 ' + prefix));
+  assert.ok(named.includes('>ANOTHER<'), 'Use the explicit difficulty if available');
+  const repeated = render({ kind: 'mania-set', sid: 81, source: 'sayobot', detail_url: '/set',
+    charts: [25, 27].map(bid => ({ bid, title: 'Song', keymode: 'mania_4k', difficulty: 'Hard' })) });
+  for (const bid of [25, 27]) assert.ok(repeated.includes('Hard · #' + bid));
   assert.ok(bms.includes(`href="/beatmaps?ruleset=bms&amp;md5=${md5}&amp;sha256=${sha256}"`));
   assert.equal(page.catalogChartUrl({ md5 }, 'bms', null), '/beatmaps?ruleset=bms&md5=' + md5);
   assert.equal(page.catalogChartUrl({}, 'bms', null), null);
