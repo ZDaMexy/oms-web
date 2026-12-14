@@ -86,7 +86,7 @@ function browser({ locks = true } = {}) {
     api: module.exports, calls, assigned, window, document, channels,
     expect(url, status, body, method = 'GET') { steps.push({ url, method, response: json(status, body) }); },
     pending(url, response, method = 'GET') { steps.push({ url, method, response }); },
-    anonymous() { this.expect('/api/ir/v1/user/me', 401, unauthorized); this.expect('/api/ir/v1/auth/refresh', 401, unauthorized, 'POST'); },
+    anonymous() { this.expect('/api/ir/v1/user/me', 401, { error: { code: 'no_session', message: '请先登录' } }); },
     finish() { assert.equal(steps.length, 0, 'Expected requests were not consumed'); assert.deepEqual(failures, []); },
     hook(operation) {
       const hook = {
@@ -111,17 +111,17 @@ async function anonymousNavigationAndFocus(locks) {
   b.anonymous();
   await Promise.all([b.api.session.ensure(), b.api.session.ensure()]);
   for (let i = 0; i < 5; i++) await b.api.session.ensure();
-  assert.equal(b.calls.length, 2);
+  assert.equal(b.calls.length, 1, 'A confirmed guest has no session to rotate');
   assert.equal(b.api.session.user, null);
   b.anonymous();
   b.window.dispatchEvent(new Event('focus'));
   await b.api.session.ensure();
-  assert.equal(b.calls.length, 4, 'Focus must force a fresh identity check');
+  assert.equal(b.calls.length, 2, 'Focus must force a fresh identity check');
   b.anonymous();
   b.channels[0].receive();
   await turn();
   await b.api.session.ensure();
-  assert.equal(b.calls.length, 6, 'Cross-tab changes must invalidate an anonymous confirmation');
+  assert.equal(b.calls.length, 3, 'Cross-tab changes must invalidate an anonymous confirmation');
   b.finish();
 }
 
@@ -147,7 +147,7 @@ async function loginLogoutAndFailure() {
   b.finish();
 }
 
-async function crossTabDiscardsOldIdentity() {
+async function crossTabDiscardsOldIdentity(oldResponse) {
   const b = browser();
   const old = deferred();
   b.pending('/api/ir/v1/user/me', () => old.promise);
@@ -159,12 +159,33 @@ async function crossTabDiscardsOldIdentity() {
   b.channels[0].receive();
   assert.equal(b.api.session.user, null);
   assert.equal(b.calls.length, 1, 'Replacement waits for the old read');
-  old.resolve(json(200, { user: alice }));
+  old.resolve(oldResponse);
   await reading;
   await turn();
   await b.api.session.ensure();
   assert.equal(b.api.session.user.id, bob.id);
   assert.ok(!observed.includes(alice.id), 'A stale identity must never be restored');
+  assert.equal(b.calls.length, 2, 'A stale 401 must not rotate another session');
+  b.finish();
+}
+
+async function failedRenewal() {
+  const b = browser();
+  b.expect('/api/ir/v1/user/me', 200, { user: alice });
+  await b.api.session.ensure();
+  b.expect('/api/ir/v1/user/me', 401, unauthorized);
+  b.expect('/api/ir/v1/auth/refresh', 401, unauthorized, 'POST');
+  await b.api.session.refresh();
+  await b.api.session.ensure();
+  assert.equal(b.api.session.user, null);
+  assert.equal(b.api.session.error, null);
+  b.expect('/api/ir/v1/user/me', 401, unauthorized);
+  b.expect('/api/ir/v1/auth/refresh', 503, { error: { code: 'busy', message: 'Retry later' } }, 'POST');
+  await b.api.session.refresh();
+  assert.equal(b.api.session.error, 'Retry later');
+  b.anonymous();
+  await b.api.session.ensure();
+  assert.equal(b.api.session.error, null);
   b.finish();
 }
 
@@ -502,7 +523,9 @@ async function singleDownloadResolution() {
   await anonymousNavigationAndFocus(true);
   await anonymousNavigationAndFocus(false);
   await loginLogoutAndFailure();
-  await crossTabDiscardsOldIdentity();
+  await crossTabDiscardsOldIdentity(json(200, { user: alice }));
+  await crossTabDiscardsOldIdentity(json(401, unauthorized));
+  await failedRenewal();
   await expiredCookieAndActorProtection();
   await sameActorCanRetry();
   await publicReadsSurviveIdentityChanges();

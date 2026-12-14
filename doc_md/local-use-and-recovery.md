@@ -17,7 +17,7 @@ wsl -d oms-web-dev --cd /mnt/f/zdamexy-workspace/websites/oms-web -- php85 scrip
 | --- | --- |
 | [新闻与帮助](production-maintenance.md#新闻与内容维护) | 上方命令通过真实 PHP 路由比对共享 JSON、正文、帮助锚点、体积、ETag、HEAD 和 304。随内容再核首页摘要、列表、文章与普通刷新，gzip 在实际 HTTP 层核对。只改 JSON 无需重建前端。 |
 | PHP、Blade 或配置 | 用 `php85 -l` 检查变动的 PHP 文件。模板和配置按[启动步骤](#启动停止与维护)重新编译，重启后从对应 URL 核实际结果。改账号、权限或写入时用隔离账号核成功、拒绝和换号后状态。 |
-| 前端资源 | TypeScript 改动运行 `npm run typecheck`。成绩选项映射另有 `node scripts/check-score-options.cjs`。用 `npm run production` 生成资源后重启，按[受影响页面](#真人验收路径)核桌面和窄屏。 |
+| 前端资源 | TypeScript 改动运行 `npm run typecheck`。改账号身份时加 `node scripts/verify-browser-api.cjs`，在隔离浏览器核对[游客与续期](../../../oms-server/dev_bridge_md/doc_md/subline/oms-ir/constraints.md#http-与账号)。无凭据或只带偏好 cookie 的游客切回窗口只查询身份。仅访问凭据过期时应续期，并在两标签确认换号及退出。成绩选项映射另有 `node scripts/check-score-options.cjs`。用 `npm run production` 生成资源后重启，按[受影响页面](#真人验收路径)核桌面和窄屏。 |
 | 依赖或运行环境 | 依赖缺失、锁定版本或工具链改变时按下文重建。`bash build.sh` 已含安装、类型检查和生产资源编译，同一输入不重复执行。涉及恢复能力时按下文开新批次，保留旧结果。 |
 
 [源码 CI](../.github/workflows/checks.yml) 保留 Composer 与 npm 两份锁文件审计。普通分支推送仅改根目录 `AGENTS.md`、`README.md`、`OMS.md` 或 `doc_md/` 内 Markdown 时，省去依赖安装和构建。其他推送、拉取请求、手动触发或无法确定推送范围时仍走完整检查，含[编译输入与安装脚本](production-maintenance.md#本机编译与导出)、成绩选项、模拟浏览器会话和 PHP 内容路由。审计失败会阻止后续安装，未执行的检查不计通过。

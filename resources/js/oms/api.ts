@@ -60,40 +60,39 @@ class Session {
     return this.reading ?? (this.confirmed ? Promise.resolve() : this.refresh());
   }
 
+  private async readUser(revision: number) {
+    const me = () => send<{ user: User }>('/api/ir/v1/user/me');
+    try { return (await me()).user; }
+    catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) throw error;
+      if (error.code === 'no_session' || revision !== this.revision) return null;
+    }
+    try { await write('/api/ir/v1/auth/refresh', {}); }
+    catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) throw error;
+      return null;
+    }
+    return revision === this.revision ? (await me()).user : null;
+  }
+
   refresh() {
     if (this.reading != null) return this.reading;
     const revision = this.revision;
     this.reading = authLock(async () => {
       try {
         if (revision !== this.revision) return;
-        let result: { user: User };
-        try { result = await send('/api/ir/v1/user/me'); }
-        catch (error) {
-          if (!(error instanceof ApiError) || error.status !== 401) throw error;
-          try { await write('/api/ir/v1/auth/refresh', {}); }
-          catch (refreshError) {
-            if (!(refreshError instanceof ApiError) || refreshError.status !== 401) throw refreshError;
-            if (revision === this.revision) {
-              const changed = this.error != null || this.user != null;
-              this.confirmed = true;
-              this.error = null;
-              if (changed) this.change(null);
-            }
-            return;
-          }
-          result = await send('/api/ir/v1/user/me');
-        }
+        const user = await this.readUser(revision);
         if (revision !== this.revision) return;
-        const changed = this.error != null || this.user == null || this.user.id !== result.user.id || this.user.username !== result.user.username;
+        const changed = this.error != null || this.user?.id !== user?.id || this.user?.username !== user?.username;
         this.confirmed = true;
         this.error = null;
-        if (changed) this.change(result.user);
+        if (changed) this.change(user);
       } catch (error) {
         if (revision !== this.revision) return;
         this.confirmed = false;
         this.error = message(error);
         if (this.user != null) this.change(null);
-        document.dispatchEvent(new Event('oms:session'));
+        else document.dispatchEvent(new Event('oms:session'));
       } finally { this.reading = undefined; }
     });
     return this.reading;
