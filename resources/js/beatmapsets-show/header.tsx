@@ -39,7 +39,7 @@ export default function Header({detail,md5,sha256,selectedSource,onSource,select
   const download = detail.ruleset === 'mania' ? detail.download.full_url : selectedSource == null ? automatic : candidateTarget?.href;
   const picker = <div className='beatmap-picker'>
     {charts?.map((item, index) => {
-      const href = catalogChartUrl(item, detail.ruleset, detail.ruleset === 'mania' ? detail.set.sid : null);
+      const href = catalogChartUrl(item, detail.ruleset, detail.ruleset === 'mania' ? detail.set.sid : null, selectedSource);
       const label = difficultyLabel(item);
       if (href == null) return <span className='beatmap-picker__beatmap' key={index}>{label}</span>;
       const active = detail.ruleset === 'mania' ? String(item.bid) === selectedBid : item.md5 === md5;

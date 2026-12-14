@@ -33,13 +33,16 @@ export function ruleset(query: URLSearchParams): Ruleset { return query.get('rul
 export function chartUrl(md5: string, mode: Ruleset, extras: Record<string, string> = {}) {
   return '/beatmaps?' + new URLSearchParams({ ruleset: mode, md5, ...extras });
 }
-export function catalogChartUrl(chart: Chart, mode: Ruleset, sid: number | null) {
+export function catalogChartUrl(chart: Chart, mode: Ruleset, sid: number | null, downloadSource: string | null = null) {
   if (mode === 'mania') {
     if (sid == null || chart.bid == null) return null;
     return '/beatmaps?' + new URLSearchParams({ ruleset: mode, sid: String(sid), bid: String(chart.bid) });
   }
   if (chart.md5 == null) return null;
-  return chartUrl(chart.md5, mode, chart.sha256 == null ? {} : { sha256: chart.sha256 });
+  const extras: Record<string, string> = {};
+  if (chart.sha256 != null) extras.sha256 = chart.sha256;
+  if (downloadSource != null) extras.download_source = downloadSource;
+  return chartUrl(chart.md5, mode, extras);
 }
 // Some archives identify charts by title and MD5 without a separate difficulty name.
 export function catalogChartNames(charts: Chart[]) {

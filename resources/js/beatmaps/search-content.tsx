@@ -16,7 +16,9 @@ export function SearchContent({query,mode,update}:Props) {
   const params=new URLSearchParams({ruleset:mode,source,q:query.get('q')??'',page,cursor:query.get('cursor')??'0'});
   const keymode=query.get('keys');
   if(keymode) params.set('keys',mode==='mania'?keymode.replace('mania_','').replace('k',''):keymode);
-  const result=useApi<CatalogSearch>('/api/ir/v1/catalog/search?'+params, undefined, 'public');
+  const unknownKeys = mode === 'bms' && source === '616';
+  const unsupportedFilter = unknownKeys && !!keymode;
+  const result=useApi<CatalogSearch>(unsupportedFilter ? null : '/api/ir/v1/catalog/search?'+params, undefined, 'public');
   const [text,setText]=React.useState(query.get('q')??'');
   React.useEffect(() => { setText(query.get('q') ?? ''); }, [query.get('q')]);
   const search = (event: React.FormEvent) => {
@@ -41,8 +43,15 @@ export function SearchContent({query,mode,update}:Props) {
       </form>
       <div className='beatmapsets-search__filter-grid'>
         <SearchFilter grid title='玩法' options={[{id:'bms',name:'BMS'},{id:'mania',name:'mania'}]} selected={[mode]} onChange={values=>update({ruleset:values[0],source:values[0]==='bms'?'ginger':'sayobot',keys:null,page:'1',cursor:'0'})}/>
-        {mode === 'bms' && <SearchFilter grid title='谱面来源' options={[{id:'ginger',name:'Ginger Rush'},{id:'616',name:'616'}]} selected={[source]} onChange={values=>update({source:values[0],page:'1',cursor:'0'})}/>}
-        {mode === 'bms'
+        {mode === 'bms' && <SearchFilter grid title='谱面来源' options={[{id:'ginger',name:'Ginger Rush'},{id:'616',name:'616'}]} selected={[source]}
+          onChange={([next])=>update({source:next,keys:next==='616'?null:keymode,page:'1',cursor:'0'})}/>}
+        {unknownKeys ? <div className='beatmapsets-search__keymode'>
+          <span>键型</span>
+          <span role='status'>616 的目录没有键型信息，请在导入后确认。
+            {unsupportedFilter && <button className='beatmapset-scoreboard__retry' type='button'
+              onClick={()=>update({keys:null,page:'1',cursor:'0'})}>清除键型筛选</button>}
+          </span>
+        </div> : mode === 'bms'
           ? <SearchFilter grid title='键型' options={[{id:'',name:'全部'},...keys(mode).map(id=>({id,name:id.replace('bms_','BMS ').replace('pms_','PMS ')}))]} selected={[keymode??'']} onChange={values=>update({keys:values[0]||null,page:'1',cursor:'0'})}/>
           : <label className='beatmapsets-search__keymode'><span>键型</span>
             <select value={keymode ?? ''} onChange={event => update({keys:event.target.value || null,page:'1',cursor:'0'})}>
@@ -54,7 +63,7 @@ export function SearchContent({query,mode,update}:Props) {
     </div></div>
     <div className='js-sticky-header'/>
     <div className='osu-page'><div className='beatmapsets'><div className='beatmapsets__content'>
-      <Status error={result.error} retry={result.retry} ready={result.data!=null}/>
+      {!unsupportedFilter && <Status error={result.error} retry={result.retry} ready={result.data!=null}/>}
       {result.data!=null && <>
         <div className='beatmapsets__toolbar'>
           <span>{sourceNames[source] ?? source} · {result.data.total == null

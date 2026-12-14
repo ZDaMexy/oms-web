@@ -276,6 +276,10 @@ function catalogDifficultyLinks() {
   for (const bid of [25, 27]) assert.ok(repeated.includes('Hard · #' + bid));
   assert.ok(bms.includes(`href="/beatmaps?ruleset=bms&amp;md5=${md5}&amp;sha256=${sha256}"`));
   assert.equal(page.catalogChartUrl({ md5 }, 'bms', null), '/beatmaps?ruleset=bms&md5=' + md5);
+  assert.equal(page.catalogChartUrl({ md5, sha256 }, 'bms', null, 'ginger'),
+    `/beatmaps?ruleset=bms&md5=${md5}&sha256=${sha256}&download_source=ginger`);
+  assert.equal(page.catalogChartUrl({ md5 }, 'bms', null, '616'), `/beatmaps?ruleset=bms&md5=${md5}&download_source=616`);
+  assert.equal(page.catalogChartUrl({ bid: 25 }, 'mania', 81, 'ginger'), '/beatmaps?ruleset=mania&sid=81&bid=25');
   assert.equal(page.catalogChartUrl({}, 'bms', null), null);
   assert.equal(page.catalogChartUrl({ bid: 25 }, 'mania', null), null);
 
