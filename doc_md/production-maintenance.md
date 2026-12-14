@@ -12,22 +12,32 @@
 
 | 对象 | 最近发布记录的实际身份 |
 | --- | --- |
-| HTTP / 网页运行包 | `/opt/oms-ir/current` → `/opt/oms-ir/releases/e6c2a59e2657-258701b8effa`，[2026-12-15 00:47:37 CST 切换](#2026-12-15-谱面来源故障与身份核对) |
-| 服务源码 | Backend `e6c2a59e2657668102d024fb3104b64cf1e0ebd3`，账号、成绩、社区由 FastAPI / SQLite 管理，独立目录进程读取公开谱面资料 |
-| 原版页面源码 | Web `258701b8effa448c2fa4e02748dfaa4c8bc76de3`，Laravel `13.46.0` 与 Symfony HttpFoundation `8.1.14` |
-| 上一应用回退 | `/opt/oms-ir/releases/0faaf5126a9c-6b5611031ac4`，[12 月 14 日社区回复楼层](#2026-12-14-社区回复楼层) |
+| HTTP / 网页运行包 | `/opt/oms-ir/current` → `/opt/oms-ir/releases/b0ff45af60b7-62d0b4d2daa1`，[2026-12-15 01:58:57 CST 切换](#2026-12-15-全站导航与脚本体积) |
+| 服务源码 | Backend `b0ff45af60b72daaffbbbf45e8954390032123f9`，账号、成绩、社区由 FastAPI / SQLite 管理，独立目录进程读取公开谱面资料 |
+| 原版页面源码 | Web `62d0b4d2daa13238017b639d305d7c71039a95ec`，Laravel `13.46.0` 与 Symfony HttpFoundation `8.1.14` |
+| 上一应用回退 | `/opt/oms-ir/releases/e6c2a59e2657-258701b8effa`，[12 月 15 日谱面来源](#2026-12-15-谱面来源故障与身份核对) |
 | 固定维护代码 | `/opt/oms-ir/releases/d1f052b93a81-22b4ee54f237`；日备份 unit 直接指向此包，不能随 HTTP 回退覆盖或当闲置目录清理 |
 | OMS / helper Python 与 BT | 2026-11-01 已切至 Python 3.12.16 / 3.13.18；公共 base、独立 venv、BT 模板指纹及新 full plan roots 只取 [运行时权威记录](server-agent-security-20261101.md#当前运行时与应用来源) |
 | 源码 / 旧设计回退来源 | `d1f052b93a81-e6fdf914cb04` 已迁入[冷归档](storage-offload-20261102.md)，服务器没有展开目录；原 F 盘保全职责保持。回退先取回并核验，再用已修复运行时重新准备 |
 | 实际业务库 | `/var/lib/oms-ir/ir.db` / schema3 / 22表；该次发布保留同一 dev / inode，无生产 raw 恢复或样本数据迁入 |
 | 全量公开历史 | `/opt/oms-ir/archives/lr2ir-v3-public-1-e8f5702701bb5382b93ec572815e07306b9017b124fee505152e47723ac0acdd.db`；只读25,562,325存储摘要 / 334,117谱面，其中25,560,957合格摘要，隔离行不参与榜 |
 | PHP 环境 | `/opt/oms-web/runtime/php85-0069de279481`；独立 oms-web 用户，只读 `/app`，库版本与实际进程校验取[10 月 22 日安全收据](architecture-security-review-20261022.md#全量修复实施)；BT旧PHP8.2仍masked |
-| 当前可写缓存 / 日志 | `/var/cache/oms-web/e6c2a59e2657-258701b8effa/production-r1`，bootstrap 和 storage 私有，PHP 日志沿原位置 |
+| 当前可写缓存 / 日志 | `/var/cache/oms-web/b0ff45af60b7-62d0b4d2daa1/production-r1`，bootstrap 和 storage 私有，PHP 日志沿原位置 |
 | 实际 OMS 路由 | 宝塔 `39.105.55.78.conf` 与 `extension/39.105.55.78/oms-ir.conf` 配对；共享 Nginx、个人站、证书、ACME规则保留 |
 
 上述 Web / Backend 是运行提交，文档 HEAD、历史取证和外置检查工具各自记录。客户端当前模式、谱面来源与排行范围取[原生服务合同](../../../oms-server/dev_bridge_md/doc_md/mainline/client-native-services.md)，10 月 11 日服务配套取[当时发布](client-native-services-20261011.md)。直接登录与待交沿各自来源。旧 ppy API 为空且总开关为 false，开发客户端从 F 工作区用 VS Code 非调试验收。Windows 发行按下载页的公开版本读取。
 
 线上插件为 beatoraja 0.8.8／0.8.9、LR2oraja build11611350155、ED v0.4.0、OpenLR2 v260915 x86／x64。0.8.9 使用独立固定适配器，已核真实宿主子进程和隔离合成成绩。真实游玩、原生界面和玩法矩阵按[验收说明](../../../oms-server/oms-backend/adapters/ACCEPTANCE.md)登记。
+
+## 2026-12-15 全站导航与脚本体积
+
+北京时间 01:58:57 从 `e6c2a59e2657-258701b8effa` 切至 `b0ff45af60b7-62d0b4d2daa1`。[官网检查通过](https://github.com/ZDaMexy/oms-web/actions/runs/49352636125)。本机 `artifacts/maintenance-20261215/navigation-final-package/` 的运行包为 74,845,250 B，SHA-256 `08518dcd20105dacff4007ec937c1ab4a9ba2d9b3103d0ac02f644dcdb09f004`。配对配置取 `/var/backups/oms-maintenance/oms-web-navigation-20261215/`。本次没有演练回退。
+
+- 移除未使用的全局依赖和页脚监听。导航与滚动定位沿用样式表中的导航高度。隔离站用 Edge、Firefox、WebKit 比较，16 个谱包在 4 种宽度和 4 个滚动位置的新旧列表一致。另核过连续跳转、加载提示取消与后退恢复。
+- 公网 Edge 首次打开首页，5 个脚本和样式文件的响应正文合计从 269,133 B 降至 227,824 B，减少 15.35%。解码后从 1,005,772 B 降至 875,608 B。375、899、900、1360 像素下实测菜单开合、导航高度和内容宽度。桌面初次截图顶部单通道相差至多 1 级，重测与旧版逐像素一致。手机截图一致。
+- 公网核过游客身份、社区列表与未登录发帖入口，未发送写请求。沿用[来源切换用例](#2026-12-15-谱面来源故障与身份核对)，两种屏宽均保留第 3 页、成绩来源和原谱散列，仍能从失效的 616 换至 Ginger Rush。
+- 核过 291 个前端输入、529 个资源、9,797 个运行文件和 4,019 个随包源码条目。保留上版全部散列资源。公网逐项比对 8 个现用资源、7 个旧脚本、字体、26,981,861 B 对应源码包及 6 个插件。Backend 生产依赖导出与业务代码未变。75 个 PHP 生产依赖符合锁文件，Composer 安装记录仅项目自身引用变化。
+- 01:58:26 和 01:59:12 的固定维护备份已在 F 盘核过来源、摘要、解压、完整性、外键及表结构。同一业务库仍为 schema 3、22 表。双站证书与跳转、续期入口、个人主页正文、Nginx 和 Shiro 进程均未变。应用正常，三个定时器等待运行。02:00:50 移除核过摘要的 24 个传输文件，根盘可用 29,503,303,680 B。
 
 ## 2026-12-15 谱面来源故障与身份核对
 
@@ -161,7 +171,7 @@ Laravel `13.35.0 → 13.41.0`，覆盖临时签名 URL 与进程并发修复。S
 
 操作前核实际 current、unit、manifest、运行时和同一业务库，再取得新鲜固定 helper 一致备份并完成 F 盘核验；暂停 timer 前保存其状态，等待在途备份结束。停止 Web / cache、主 IR / catalog 后，基于当前安全配置成对调整应用 / 缓存路径，核配置再切换，随后重启相关服务、清旧 OPcache、核双 health、页面资源和双站。保留当前数据，不回灌发布前 raw；失败如实保留停点。
 
-同库回退选[上表的上一应用](#当前来源与运行位置)，从同表当前运行包的切换收据取回配对配置。保留已修复的 Python / PHP、缓存启动依赖、Nginx 限制及 schema 3。固定维护包只运行维护任务。历史收据中的回退目标仅适用于当时的版本。当前回退包尚无本次谱面散列冲突修正，回退时复核官网与 Shiro 对冲突候选的处理。
+同库回退选[上表的上一应用](#当前来源与运行位置)，从同表当前运行包的切换收据取回配对配置。保留已修复的 Python / PHP、缓存启动依赖、Nginx 限制及 schema 3。固定维护包只运行维护任务。历史收据中的回退目标仅适用于当时的版本。当前与上一应用均含谱面散列冲突修正。更早的应用需先核对官网与 Shiro 对冲突候选的处理。
 
 旧 OMS 缺 11 月 4 日新增的玩家 / 详情接口。联合回退必须先核[当前 Shiro 来源、v3 数据与恢复边界](../../../Shiro-Agent/doc_md/mainline/production.md#遗忘恢复与后续发布)，按实际兼容性安排消费者；11 月 4 日清晨的 `5a3b109` 只是当次配套目标，已冷迁出，不能直接作为以后新版 Shiro 的常规回退。无法证明当前数据和遗忘语义兼容时前向修复，不回灌旧认知。
 
