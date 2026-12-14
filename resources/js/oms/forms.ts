@@ -8,6 +8,7 @@ import { Ranking, User } from './types';
 interface Fields { body: string; title?: string; category?: string }
 interface Submission extends Fields { submission_id: string }
 interface Draft { actor: User; fields: Fields; submitted?: Submission }
+interface CommunityReceipt { post?: { id: number }; reply?: { id: number; post_id: number }; position?: number }
 interface Key { id: number; source: string; label: string; created_at: string; revoked: boolean | number }
 const drafts = new Map<string, Draft>();
 const busy = new WeakSet<HTMLFormElement>();
@@ -31,6 +32,29 @@ function submissionFor(value: Fields, previous?: Submission): Submission {
   const title = value.title?.trim();
   if (previous != null && previous.body === body && previous.title === title && previous.category === value.category) return previous;
   return { ...value, body, title, submission_id: crypto.randomUUID() };
+}
+function positiveInteger(value?: number): value is number {
+  return value != null && Number.isSafeInteger(value) && value > 0;
+}
+function communityLocation(receipt: CommunityReceipt, kind: string, id?: string) {
+  const { post, reply, position } = receipt;
+  if (kind === 'post' || kind === 'post-edit') {
+    if (!positiveInteger(post?.id) || (kind === 'post-edit' && String(post.id) !== id)) return;
+    return '/community/' + post.id;
+  }
+  if (!positiveInteger(reply?.id) || !positiveInteger(reply.post_id)) return;
+  if (String(kind === 'reply' ? reply.post_id : reply.id) !== id) return;
+  const { replies } = pageData<{ replies: { limit: number; page: number } }>().data;
+  // Edits stay on the current page. A retried creation can be several pages behind the latest reply.
+  let page = replies.page;
+  if (kind === 'reply') {
+    if (!positiveInteger(position)) return;
+    page = Math.ceil(position / replies.limit);
+  }
+  const query = new URLSearchParams();
+  if (page > 1) query.set('page', String(page));
+  if (replies.limit !== 20) query.set('limit', String(replies.limit));
+  return '/community/' + reply.post_id + (query.size ? '?' + query : '') + '#reply-' + reply.id;
 }
 function fields(form: HTMLFormElement): Fields {
   const body = new FormData(form);
@@ -254,8 +278,8 @@ document.addEventListener('submit', event => {
     ).finally(() => { setBusy(form, false); });
     return;
   }
-  const kind = form.dataset.kind;
-  if (!['post', 'reply', 'post-edit', 'reply-edit'].includes(kind ?? '')) throw new Error('未知社区表单。');
+  const kind = form.dataset.kind ?? '';
+  if (!['post', 'reply', 'post-edit', 'reply-edit'].includes(kind)) throw new Error('未知社区表单。');
   const value = fields(form);
   const key = formKey(form);
   const previous = drafts.get(key);
@@ -267,15 +291,18 @@ document.addEventListener('submit', event => {
   const path = kind === 'post' ? '/posts' : kind === 'reply' ? '/posts/' + id + '/replies' : kind === 'post-edit' ? '/posts/' + id + '/edit' : '/replies/' + id + '/edit';
   setBusy(form, true);
   show(form, '正在提交…');
-  void ownedWrite<{ post?: { id: number }; reply?: { id: number; post_id: number } }>('/api/ir/v1/community' + path, submitted ?? value, user.id).then(
+  void ownedWrite<CommunityReceipt>('/api/ir/v1/community' + path, submitted ?? value, user.id).then(
     response => {
       if (revision !== session.revision || !form.isConnected) return;
+      const destination = communityLocation(response, kind, id);
+      if (destination == null) {
+        show(form, '无法确认保存位置，草稿已保留。请核对原文后重试。');
+        return;
+      }
       drafts.delete(key);
       form.reset();
       Turbo.cache.clear();
-      const target = response.post?.id ?? response.reply?.post_id;
-      if (target == null) throw new Error('社区返回缺少真实帖子 ID。');
-      Turbo.visit('/community/' + target + (response.reply == null ? '' : '#reply-' + response.reply.id), { action: 'replace' });
+      Turbo.visit(destination, { action: 'replace' });
     },
     error => {
       if (revision === session.revision && form.isConnected)

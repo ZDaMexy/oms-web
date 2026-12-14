@@ -243,7 +243,8 @@ async function publicReadsSurviveIdentityChanges() {
 }
 
 function communityRetry() {
-  const form = { document: new EventTarget(), window: new EventTarget(), exports: {}, require: () => ({}), crypto };
+  const replies = { limit: 20, page: 2 };
+  const form = { document: new EventTarget(), window: new EventTarget(), exports: {}, require: () => ({ pageData: () => ({ data: { replies } }) }), crypto, URLSearchParams };
   vm.runInNewContext(compile('oms/forms.ts'), form);
   const post = { title: ' 反馈 ', category: 'help', body: '第一行\n第二行' };
   const sent = form.submissionFor(post);
@@ -257,6 +258,18 @@ function communityRetry() {
   assert.deepEqual(JSON.parse(JSON.stringify(reply)), { body: sent.body, submission_id: reply.submission_id });
   assert.equal(form.submissionFor({ body: sent.body }, reply), reply);
   assert.notEqual(form.submissionFor(post).submission_id, sent.submission_id);
+  const receipt = { reply: { id: 93, post_id: 7 } };
+  const created = position => form.communityLocation({ ...receipt, position }, 'reply', '7');
+  assert.equal(form.communityLocation({ post: { id: 7 } }, 'post'), '/community/7');
+  assert.equal(form.communityLocation({ post: { id: 7 } }, 'post-edit', '3'), undefined);
+  assert.equal(created(20), '/community/7#reply-93');
+  assert.equal(created(21), '/community/7?page=2#reply-93');
+  for (const position of [null, undefined, 0, -1, 1.5, '2']) assert.equal(created(position), undefined);
+  assert.equal(form.communityLocation(receipt, 'reply-edit', '92'), undefined);
+  assert.equal(form.communityLocation(receipt, 'reply-edit', '93'), '/community/7?page=2#reply-93');
+  replies.limit = 3;
+  assert.equal(created(22), '/community/7?page=8&limit=3#reply-93');
+  assert.equal(form.communityLocation(receipt, 'reply-edit', '93'), '/community/7?page=2&limit=3#reply-93');
 }
 
 function catalogDifficultyLinks() {
