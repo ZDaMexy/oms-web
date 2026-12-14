@@ -330,6 +330,42 @@ function catalogDifficultyLinks() {
   const measured = renderStats({ bpm: 141, notes: 1062 }, 'bms');
   assert.match(measured, /BPM.*141.*物量.*1062/);
   assert.match(renderStats({ notes: 0, star_rating: 0 }, 'mania'), /物量.*0.*星数.*0/);
+
+  const header = {};
+  modules['beatmaps/search-filter'] = {};
+  modules['utils/css'].classWithModifiers = name => name;
+  modules['components/big-button'] = { default: ({ disabled, href, text }) =>
+    react.createElement('button', { disabled }, disabled ? 'no download' : href, text.bottom) };
+  modules['oms/api'] = browser().api;
+  modules['./stats'] = stats;
+  vm.runInNewContext(compile('beatmaps/search-filter.tsx'), { ...context, exports: modules['beatmaps/search-filter'] });
+  vm.runInNewContext(compile('beatmapsets-show/header.tsx'), { ...context, exports: header });
+  const chart = { md5, sha256, title: 'Song', keymode: 'bms_7k' };
+  const ginger = { source: 'ginger', charts: [chart], chart, eligible: true, package: { download_url: 'https://gingerrush.com/song.zip' } };
+  const detail = { ruleset: 'bms', chart, recommended_source: 'ginger', candidates: [ginger],
+    source_status: [{ source: 'ginger', status: 'ok' }, { source: '616', status: 'failed' }] };
+  const show = selectedSource => renderToStaticMarkup(react.createElement(header.default, { detail, selectedSource, md5, sha256, onRefresh: () => {} }));
+  const failed = show('616');
+  assert.match(failed, /aria-pressed="true"[^>]*>616<\/button>/);
+  assert.match(failed, /no download/);
+  assert.match(failed, /616 暂时无法访问/);
+  assert.match(failed, /重试/);
+  assert.doesNotMatch(failed, /song\.zip/);
+  assert.match(show('__proto__'), /指定的下载来源不可用/);
+  assert.doesNotMatch(show('__proto__'), /song\.zip|\/download|__proto__/);
+  assert.match(show('ginger'), /gingerrush\.com\/song\.zip/);
+  assert.match(show(null), /catalog\/bms\/.+\/download/);
+  assert.match(show(null), /<details>.*来源状态.*重试.*<\/details>/);
+  assert.equal(failed.match(/重试/g).length, 1);
+  detail.source_status[1].status = 'not-found';
+  assert.match(show('616'), /616 未收录/);
+  assert.doesNotMatch(show('616'), /重试/);
+  ginger.eligible = false;
+  ginger.reason = 'sha256-conflict';
+  detail.recommended_source = null;
+  assert.match(show(null), /SHA-256 不符/);
+  assert.match(show(null), /no download/);
+  assert.doesNotMatch(show(null), /重试/);
 }
 
 function chartBoardIdentity() {
@@ -457,6 +493,12 @@ async function retryFailedSearch() {
   await turn();
   assert.equal(hook.render().data.total, 2, 'A late retry must not replace the selected source');
   assert.equal(hook.output.retry, undefined);
+  b.expect(endpoint, 200, { total: 3 });
+  hook.output.refresh();
+  assert.equal(hook.render().refresh, undefined);
+  await turn();
+  assert.equal(hook.render().data.total, 3);
+  assert.equal(b.calls.length, 4, 'Only the explicit refresh may reread the selected source');
   hook.dispose();
   b.finish();
 }

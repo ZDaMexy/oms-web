@@ -186,7 +186,7 @@ export function useSession() {
   }, []);
   return session;
 }
-export function useApi<T>(path: string | null, initial?: T, scope: 'account' | 'public' = 'account'): { key: string; data?: T; error?: string; retry?: () => void } {
+export function useApi<T>(path: string | null, initial?: T, scope: 'account' | 'public' = 'account'): { key: string; data?: T; error?: string; retry?: () => void; refresh?: () => void } {
   const current = useSession();
   const [attempt, setAttempt] = useState(0);
   const key = JSON.stringify([path, scope === 'public' ? null : current.revision, attempt]);
@@ -205,5 +205,7 @@ export function useApi<T>(path: string | null, initial?: T, scope: 'account' | '
     return () => cancel.abort();
   }, [key, path]);
   if (value.key !== key) return { key };
-  return value.error == null ? value : { ...value, retry: () => setAttempt(attempt + 1) };
+  const reload = () => setAttempt(attempt + 1);
+  if (value.error != null) return { ...value, retry: reload };
+  return path != null && value.data != null ? { ...value, refresh: reload } : value;
 }

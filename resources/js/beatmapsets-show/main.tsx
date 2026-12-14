@@ -57,7 +57,7 @@ export default function Main(_props: {container:HTMLElement}) {
         <p className='difficulty-tables__provenance'>难度表 · {initial.difficulty_table!.name}</p>
       </>:ir != null && !mismatch && <><IrHeader detail={ir}/><IrInfo detail={ir}/></>:
         <>{endpoint==null?<p>请从谱面列表选择一张谱面。</p>:<Status error={metadata.error} retry={metadata.retry} ready={detail!=null}/>}
-          {detail!=null&&<><Header detail={detail} md5={md5} sha256={sha256} selectedSource={query.get('download_source')} onSource={source=>update({download_source:source})}
+          {detail!=null&&<><Header detail={detail} md5={md5} sha256={sha256} selectedSource={query.get('download_source')} onSource={source=>update({download_source:source}, false)} onRefresh={metadata.refresh}
             selectedBid={selectedBid} onBid={bid=>update({bid,md5:null,group:null,condition:null})}/><Info detail={detail}/></>}</>}
       <div className='user-profile-pages user-profile-pages--no-tabs'>
         {md5!=null?<div className='page-extra'>

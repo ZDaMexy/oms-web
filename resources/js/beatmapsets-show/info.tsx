@@ -6,14 +6,16 @@ import { BmsDetail, IrChart, ManiaDetail } from 'oms/types';
 import { formatBytes } from 'utils/html';
 import * as React from 'react';
 export default function Info({detail}:{detail:BmsDetail|ManiaDetail}) {
+  const packages = detail.ruleset === 'bms' ? detail.candidates.filter(item => item.reason !== 'sha256-conflict') : [];
+  if (detail.ruleset === 'bms' && packages.length === 0) return null;
   return <div className='beatmapset-info beatmapset-info--catalog u-fancy-scrollbar'>
     <div className='beatmapset-info__box'><div className='beatmapset-info__scrollable'><div className='beatmapset-info__row'>
       <h3 className='beatmapset-info__header'>谱包</h3>
-      {detail.ruleset==='bms'?detail.candidates.map(candidate=><p key={candidate.source}>{candidate.package.name} · {candidate.package.size_bytes==null?'大小未知':formatBytes(candidate.package.size_bytes)}</p>):
+      {detail.ruleset==='bms'?packages.map(candidate=><p key={candidate.source}>{candidate.package.name} · {candidate.package.size_bytes==null?'大小未知':formatBytes(candidate.package.size_bytes)}</p>):
         <p>{detail.mixed_modes?'这个谱包包含多种玩法，OMS 只导入其中的 mania 谱面。':'mania 谱包。'}</p>}
     </div></div></div>
     <div className='beatmapset-info__box'><div className='beatmapset-info__scrollable'><div className='beatmapset-info__row'><h3 className='beatmapset-info__header'>来源</h3>
-      {detail.ruleset==='bms'?detail.candidates.map(candidate=>candidate.source_url!=null&&<p key={candidate.source}><a className='beatmapset-info__link' href={candidate.source_url} target='_blank' rel='noopener noreferrer'>{sourceNames[candidate.source]??candidate.source}</a></p>):
+      {detail.ruleset==='bms'?packages.map(candidate=>candidate.source_url!=null&&<p key={candidate.source}><a className='beatmapset-info__link' href={candidate.source_url} target='_blank' rel='noopener noreferrer'>{sourceNames[candidate.source]??candidate.source}</a></p>):
         detail.set.source_url!=null&&<a className='beatmapset-info__link' href={detail.set.source_url} target='_blank' rel='noopener noreferrer'>Sayobot</a>}
       <p>谱包由原站提供。下载后在 OMS 中添加谱库。</p>
     </div></div></div>
