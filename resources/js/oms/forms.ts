@@ -3,14 +3,14 @@
 
 import { message, ownedWrite, request, session } from './api';
 import { pageData, sourceNames } from './page';
-import { Ranking } from './types';
+import { Ranking, User } from './types';
 
 interface Fields { body: string; title?: string; category?: string }
-interface Draft { uuid: string; actorId: number; actorName: string; fields: Fields; signature: string }
+interface Submission extends Fields { submission_id: string }
+interface Draft { actor: User; fields: Fields; submitted?: Submission }
 interface Key { id: number; source: string; label: string; created_at: string; revoked: boolean | number }
 const drafts = new Map<string, Draft>();
 const busy = new WeakSet<HTMLFormElement>();
-const disabledControls = new WeakMap<HTMLFormElement, Map<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, boolean>>();
 const formKey = (form: HTMLFormElement) => location.pathname + ':' + form.dataset.kind + ':' + (form.dataset.id ?? '');
 let keyRevision = -1;
 let privateRead = 0;
@@ -20,22 +20,17 @@ function show(form: Element, text: string) {
   if (output != null) output.textContent = text;
 }
 function setBusy(form: HTMLFormElement, value: boolean) {
-  if (value) {
-    busy.add(form);
-    const controls = new Map<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, boolean>();
-    for (const control of form.elements) {
-      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
-        controls.set(control, control.disabled);
-        control.disabled = true;
-      }
-    }
-    disabledControls.set(form, controls);
-  } else {
-    busy.delete(form);
-    for (const [control, disabled] of disabledControls.get(form) ?? []) control.disabled = disabled;
-    disabledControls.delete(form);
-  }
+  if (value) busy.add(form);
+  else busy.delete(form);
+  for (const control of form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input,select,textarea')) control.disabled = value;
   updatePermissions();
+}
+// Only a submitted creation owns a UUID. Edits to the form, including undo, leave that request intact.
+function submissionFor(value: Fields, previous?: Submission): Submission {
+  const body = value.body.trim();
+  const title = value.title?.trim();
+  if (previous != null && previous.body === body && previous.title === title && previous.category === value.category) return previous;
+  return { ...value, body, title, submission_id: crypto.randomUUID() };
 }
 function fields(form: HTMLFormElement): Fields {
   const body = new FormData(form);
@@ -59,12 +54,21 @@ function updatePermissions() {
   for (const element of document.querySelectorAll<HTMLElement>('[data-oms-owner-id]')) element.hidden = user == null || String(user.id) !== element.dataset.omsOwnerId;
   for (const form of document.querySelectorAll<HTMLFormElement>('[data-oms-community-form]')) {
     const draft = drafts.get(formKey(form));
-    const mismatch = draft != null && user != null && draft.actorId !== user.id;
+    const mismatch = draft != null && user != null && draft.actor.id !== user.id;
     const wrongOwner = form.dataset.ownerId != null && form.dataset.ownerId !== '' && String(user?.id) !== form.dataset.ownerId;
     for (const button of form.querySelectorAll<HTMLButtonElement>('button[type=submit]')) button.disabled = busy.has(form) || user == null || mismatch || wrongOwner;
     const rebind = form.querySelector<HTMLButtonElement>('[data-oms-rebind-draft]');
-    if (rebind != null) { rebind.hidden = !mismatch || form.dataset.kind?.endsWith('-edit') === true; rebind.disabled = busy.has(form); }
-    if (mismatch) show(form, '这份草稿由 ' + draft.actorName + '（OMS #' + draft.actorId + '）提交过，帖子可能已发布。请先查看原账号的帖子；你可以切回该账号重试，或选择“用当前账号发布”。');
+    if (rebind != null) {
+      if (!mismatch && !rebind.hidden) show(form, '');
+      rebind.hidden = !mismatch || wrongOwner;
+      rebind.disabled = busy.has(form);
+    }
+    if (mismatch && !wrongOwner) {
+      const owner = draft.actor.username + '（OMS #' + draft.actor.id + '）';
+      show(form, draft.submitted == null
+        ? '这份草稿由 ' + owner + ' 编写。请切回原账号，或选择“用当前账号发布”。'
+        : owner + ' 已提交过这份草稿。请先核对是否发布成功，再切回原账号重试或选择“用当前账号发布”。');
+    }
   }
   const keyForm = document.querySelector<HTMLFormElement>('#oms-key-create');
   if (keyForm != null) for (const button of keyForm.querySelectorAll<HTMLButtonElement>('button[type=submit]')) button.disabled = user == null || busy.has(keyForm);
@@ -253,19 +257,17 @@ document.addEventListener('submit', event => {
   const kind = form.dataset.kind;
   if (!['post', 'reply', 'post-edit', 'reply-edit'].includes(kind ?? '')) throw new Error('未知社区表单。');
   const value = fields(form);
-  const signature = JSON.stringify(value);
   const key = formKey(form);
   const previous = drafts.get(key);
-  if (previous != null && previous.actorId !== user.id) { updatePermissions(); return; }
-  const draft = previous?.signature === signature ? previous : { uuid: crypto.randomUUID(), actorId: previous?.actorId ?? user.id, actorName: previous?.actorName ?? user.username, fields: value, signature };
-  drafts.set(key, draft);
+  if (previous != null && previous.actor.id !== user.id) { updatePermissions(); return; }
   const creation = kind === 'post' || kind === 'reply';
-  const payload = creation ? { submission_id: draft.uuid, ...value } : value;
+  const submitted = creation ? submissionFor(value, previous?.submitted) : undefined;
+  drafts.set(key, { actor: user, fields: value, submitted });
   const id = form.dataset.id;
   const path = kind === 'post' ? '/posts' : kind === 'reply' ? '/posts/' + id + '/replies' : kind === 'post-edit' ? '/posts/' + id + '/edit' : '/replies/' + id + '/edit';
   setBusy(form, true);
   show(form, '正在提交…');
-  void ownedWrite<{ post?: { id: number }; reply?: { id: number; post_id: number } }>('/api/ir/v1/community' + path, payload, draft.actorId).then(
+  void ownedWrite<{ post?: { id: number }; reply?: { id: number; post_id: number } }>('/api/ir/v1/community' + path, submitted ?? value, user.id).then(
     response => {
       if (revision !== session.revision || !form.isConnected) return;
       drafts.delete(key);
@@ -275,7 +277,10 @@ document.addEventListener('submit', event => {
       if (target == null) throw new Error('社区返回缺少真实帖子 ID。');
       Turbo.visit('/community/' + target + (response.reply == null ? '' : '#reply-' + response.reply.id), { action: 'replace' });
     },
-    error => { if (revision === session.revision && form.isConnected) show(form, message(error) + ' 草稿已保留，可以重试；内容未改动时不会重复发帖。'); },
+    error => {
+      if (revision === session.revision && form.isConnected)
+        show(form, message(error) + (creation ? ' 草稿已保留。原文重试不会重复发布，修改后发布会创建新内容。' : ' 修改已保留，请核对原文后重试。'));
+    },
   ).finally(() => { setBusy(form, false); });
 }, true);
 
@@ -284,11 +289,15 @@ document.addEventListener('input', event => {
   if (!(input instanceof Element)) return;
   const form = input.closest<HTMLFormElement>('[data-oms-community-form]');
   if (form == null || busy.has(form)) return;
-  const draft = drafts.get(formKey(form));
-  if (draft == null) return;
+  const key = formKey(form);
+  const draft = drafts.get(key);
+  if (draft == null && (session.user == null || form.dataset.kind?.endsWith('-edit'))) return;
   const value = fields(form);
-  const signature = JSON.stringify(value);
-  if (signature !== draft.signature) drafts.set(formKey(form), { ...draft, fields: value, signature, uuid: crypto.randomUUID() });
+  if (draft?.submitted == null && !value.body && !value.title) {
+    drafts.delete(key);
+    if (draft != null) updatePermissions();
+  } else if (draft != null) draft.fields = value;
+  else if (session.user != null) drafts.set(key, { actor: session.user, fields: value });
 });
 document.addEventListener('click', event => {
   if (!(event.target instanceof Element)) return;
@@ -297,10 +306,9 @@ document.addEventListener('click', event => {
     event.preventDefault();
     const form = rebind.closest<HTMLFormElement>('[data-oms-community-form]');
     if (form == null || session.user == null || busy.has(form)) return;
-    const value = fields(form);
-    drafts.set(formKey(form), { uuid: crypto.randomUUID(), actorId: session.user.id, actorName: session.user.username, fields: value, signature: JSON.stringify(value) });
-    show(form, '这份草稿将以当前账号发布。');
+    drafts.set(formKey(form), { actor: session.user, fields: fields(form) });
     updatePermissions();
+    show(form, '这份草稿将以 ' + session.user.username + ' 的身份发布。');
     return;
   }
   const remove = event.target.closest<HTMLButtonElement>('[data-oms-delete], [data-oms-key-revoke]');

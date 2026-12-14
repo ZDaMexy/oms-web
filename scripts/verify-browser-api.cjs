@@ -242,6 +242,23 @@ async function publicReadsSurviveIdentityChanges() {
   b.finish();
 }
 
+function communityRetry() {
+  const form = { document: new EventTarget(), window: new EventTarget(), exports: {}, require: () => ({}), crypto };
+  vm.runInNewContext(compile('oms/forms.ts'), form);
+  const post = { title: ' 反馈 ', category: 'help', body: '第一行\n第二行' };
+  const sent = form.submissionFor(post);
+  post.body += '!';
+  assert.notEqual(form.submissionFor(post, sent).submission_id, sent.submission_id);
+  post.body = '第一行\n第二行 ';
+  assert.equal(form.submissionFor(post, sent), sent);
+  for (const change of [{ title: '新标题' }, { category: 'discussion' }])
+    assert.notEqual(form.submissionFor({ ...post, ...change }, sent).submission_id, sent.submission_id);
+  const reply = form.submissionFor({ body: post.body });
+  assert.deepEqual(JSON.parse(JSON.stringify(reply)), { body: sent.body, submission_id: reply.submission_id });
+  assert.equal(form.submissionFor({ body: sent.body }, reply), reply);
+  assert.notEqual(form.submissionFor(post).submission_id, sent.submission_id);
+}
+
 function catalogDifficultyLinks() {
   const react = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
@@ -522,6 +539,7 @@ async function singleDownloadResolution() {
 }
 
 (async () => {
+  communityRetry();
   catalogDifficultyLinks();
   chartBoardIdentity();
   await anonymousNavigationAndFocus(true);
@@ -537,5 +555,5 @@ async function singleDownloadResolution() {
   await accountReadsDiscardLateResponses();
   await publicSsrAndScopeChanges();
   await singleDownloadResolution();
-  console.log('Browser regressions passed (catalog links, board identity and conditions, mocked session, request lifecycle, download resolution).');
+  console.log('Browser regressions passed (community retry, catalog links, board identity and conditions, mocked session, request lifecycle, download resolution).');
 })().catch(error => { console.error(error); process.exitCode = 1; });
