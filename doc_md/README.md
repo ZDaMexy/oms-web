@@ -13,6 +13,7 @@
 
 ## 日期化实施与发布证据
 
+- [2026-12-14 游客身份与续期](production-maintenance.md#2026-12-14-游客身份与续期)记录网页和 API 配对切换、两种屏宽的游客对照与备份位置。
 - [2026-12-13 谱面资料](production-maintenance.md#2026-12-13-bms-物量与-bpm)记录原谱核对、BMS 零值处理和发布验证。[现行版本与直接回退包](production-maintenance.md#当前来源与运行位置)以维护说明为准。
 - [2026-12-12 搜谱与选难度](production-maintenance.md#2026-12-12-搜谱与选难度)记录 616 重试、窄屏点击、两张原谱的准确身份与当次同库回退目标。
 - [2026-12-12 官网依赖维护](production-maintenance.md#2026-12-12-官网依赖维护)记录锁文件修复、切换与备份。缓存缺件时按[离线安装](production-maintenance.md#离线安装生产依赖)准备。
