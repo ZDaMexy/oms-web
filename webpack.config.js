@@ -29,7 +29,7 @@ const entry = {
   'profile-page': resolvePath('resources/js/entrypoints/profile-page.tsx'),
 };
 const plugins = [
-  new webpack.ProvidePlugin({ $: 'jquery', _: 'lodash', jQuery: 'jquery', moment: 'moment', React: 'react', ReactDOM: 'react-dom' }),
+  new webpack.ProvidePlugin({ $: 'jquery', jQuery: 'jquery', moment: 'moment', React: 'react', ReactDOM: 'react-dom' }),
   new webpack.IgnorePlugin({ contextRegExp: /moment$/, resourceRegExp: /^\.\/locale$/ }),
   new MiniCssExtractPlugin({ filename: outputFilename('css/[name]', '.css') }),
   new WebpackManifestPlugin({

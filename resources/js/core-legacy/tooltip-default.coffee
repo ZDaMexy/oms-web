@@ -18,7 +18,7 @@ export default class TooltipDefault
     el.removeAttribute 'title'
     htmlTitle = presence(el.dataset.htmlTitle)
 
-    return if _.size(title) == 0 && !htmlTitle?
+    return if !title && !htmlTitle?
 
     isTime = el.classList.contains('js-timeago') || el.classList.contains('js-tooltip-time')
 

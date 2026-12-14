@@ -84,7 +84,7 @@ export function parseJsonNullable<T>(id: string, remove = false, reviver?: (key:
 }
 
 /**
- * Used to store simple React or mobx state objects into a HTMLScriptElement.
+ * Used to store simple React state objects in an HTMLScriptElement.
  *
  * @param id id of the element to store to. Contents of an existing HTMLScriptElement will be overriden.
  * @param object state to store.

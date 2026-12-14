@@ -4,7 +4,6 @@
 import 'oms/locale';
 import 'setup-turbo';
 import 'setup-jquery';
-import { configure as mobxConfigure } from 'mobx';
 import * as moment from 'moment';
 import 'moment/locale/zh-cn';
 import { popup } from 'utils/popup';
@@ -21,7 +20,6 @@ declare global {
   interface HTMLElement { _tooltip?: string }
   interface Window {
     $: JQueryStatic; jQuery: JQueryStatic; moment: typeof moment;
-    _styles: { header: { height: number; heightMobile: number; heightSticky: number } };
     popup: typeof popup; reloadPage: typeof reloadPage;
     currentLocale: string;
   }
@@ -30,5 +28,10 @@ window.moment = moment;
 moment.locale('zh-cn');
 window.popup = popup;
 window.reloadPage = reloadPage;
-window._styles = { header: { height: 90, heightMobile: 50, heightSticky: 50 } };
-mobxConfigure({ computedRequiresReaction: true });
+
+function updateViewportHeight() {
+  document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`);
+}
+
+updateViewportHeight();
+window.addEventListener('resize', updateViewportHeight);

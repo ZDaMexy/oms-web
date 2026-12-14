@@ -4,7 +4,6 @@
 import { TurboBeforeRenderEvent } from '@hotwired/turbo';
 import { removeLeftoverPortalContainers } from 'components/portal';
 import TurbolinksReload from 'core/turbolinks-reload';
-import { runInAction } from 'mobx';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { currentUrl } from 'utils/turbolinks';
@@ -40,9 +39,7 @@ export default class ReactTurbolinks {
         if (!this.renderedContainers.has(container)) {
           this.renderedContainers.add(container);
 
-          runInAction(() => {
-            ReactDOM.render(elementFn(container), container);
-          });
+          ReactDOM.render(elementFn(container), container);
         }
       }
     }
