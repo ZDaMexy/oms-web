@@ -1,6 +1,6 @@
 # OMS 原版 osu-web 试运行维护
 
-当前状态为**已部署待真人验收**。最近生产切换见 [12 月 14 日社区回复楼层](#2026-12-14-社区回复楼层)。产品功能沿用 2026-11-04 [玩家服务发布](oms-player-services-20261104.md#生产发布)，准确身份见下表。
+当前状态为**已部署待真人验收**。运行和回退以[当前来源](#当前来源与运行位置)为准。产品功能沿用 2026-11-04 [玩家服务发布](oms-player-services-20261104.md#生产发布)，准确身份见下表。
 
 2026-11-12 共享主机整机迁移至 `47.95.29.3`（旧 `39.105.55.78` 已停止），运行身份、备份与回退边界不变；当前主机 / SSH 别名 / 数据安全取[共享迁移镜像](../../homepage-website/doc_md/other/shared-server-migration-20261112.md)。下表路由配置文件名（如 `39.105.55.78.conf`）随镜像沿用，不代表当前公网 IP。客户端原生页面与固定 OMSIR 的来源继续取 [Client Bridge](../../../oms-server/oms_client_bridge_md/doc_md/mainline/dev-progress.md)，网站发布不生成 Windows 发行包。
 
@@ -8,26 +8,35 @@
 
 ## 当前来源与运行位置
 
-下表 HTTP 来源绑定 2026-12-14 实际发布，Python 和 PHP 运行时分别沿用 11 月 1 日和 10 月 22 日安全维护。准确产物、备份与同库身份取[本轮收据](#2026-12-14-社区回复楼层)。操作前复核实际 current、unit 与 manifest。
+下表以当前激活的 HTTP 包为准。Python 和 PHP 运行时沿用 11 月 1 日和 10 月 22 日的维护版本。产物、备份与同库核验见表内切换记录。操作前复核实际 `current`、unit 与 manifest。
 
 | 对象 | 最近发布记录的实际身份 |
 | --- | --- |
-| HTTP / 网页运行包 | `/opt/oms-ir/current` → `/opt/oms-ir/releases/0faaf5126a9c-6b5611031ac4`，2026-12-14 22:17:47 CST 核验 |
-| 服务源码 | Backend `0faaf5126a9c4260147edd3e7325ebbd1a31fde0`，回复收据给出本帖楼层。账号、成绩、社区由 FastAPI / SQLite 管理 |
-| 原版页面源码 | Web `6b5611031ac4f2e4aca5f819d429168addf42f44`，Laravel `13.46.0` 与 Symfony HttpFoundation `8.1.14` |
-| 上一应用回退 | `/opt/oms-ir/releases/d59f2a5fb4a2-96a057419dec`，[12 月 14 日谱面来源与社区草稿](#2026-12-14-谱面来源与社区草稿) |
+| HTTP / 网页运行包 | `/opt/oms-ir/current` → `/opt/oms-ir/releases/e6c2a59e2657-258701b8effa`，[2026-12-15 00:47:37 CST 切换](#2026-12-15-谱面来源故障与身份核对) |
+| 服务源码 | Backend `e6c2a59e2657668102d024fb3104b64cf1e0ebd3`，账号、成绩、社区由 FastAPI / SQLite 管理，独立目录进程读取公开谱面资料 |
+| 原版页面源码 | Web `258701b8effa448c2fa4e02748dfaa4c8bc76de3`，Laravel `13.46.0` 与 Symfony HttpFoundation `8.1.14` |
+| 上一应用回退 | `/opt/oms-ir/releases/0faaf5126a9c-6b5611031ac4`，[12 月 14 日社区回复楼层](#2026-12-14-社区回复楼层) |
 | 固定维护代码 | `/opt/oms-ir/releases/d1f052b93a81-22b4ee54f237`；日备份 unit 直接指向此包，不能随 HTTP 回退覆盖或当闲置目录清理 |
 | OMS / helper Python 与 BT | 2026-11-01 已切至 Python 3.12.16 / 3.13.18；公共 base、独立 venv、BT 模板指纹及新 full plan roots 只取 [运行时权威记录](server-agent-security-20261101.md#当前运行时与应用来源) |
 | 源码 / 旧设计回退来源 | `d1f052b93a81-e6fdf914cb04` 已迁入[冷归档](storage-offload-20261102.md)，服务器没有展开目录；原 F 盘保全职责保持。回退先取回并核验，再用已修复运行时重新准备 |
 | 实际业务库 | `/var/lib/oms-ir/ir.db` / schema3 / 22表；该次发布保留同一 dev / inode，无生产 raw 恢复或样本数据迁入 |
 | 全量公开历史 | `/opt/oms-ir/archives/lr2ir-v3-public-1-e8f5702701bb5382b93ec572815e07306b9017b124fee505152e47723ac0acdd.db`；只读25,562,325存储摘要 / 334,117谱面，其中25,560,957合格摘要，隔离行不参与榜 |
 | PHP 环境 | `/opt/oms-web/runtime/php85-0069de279481`；独立 oms-web 用户，只读 `/app`，库版本与实际进程校验取[10 月 22 日安全收据](architecture-security-review-20261022.md#全量修复实施)；BT旧PHP8.2仍masked |
-| 当前可写缓存 / 日志 | `/var/cache/oms-web/0faaf5126a9c-6b5611031ac4/production-r1`，bootstrap 和 storage 私有，PHP 日志沿原位置 |
+| 当前可写缓存 / 日志 | `/var/cache/oms-web/e6c2a59e2657-258701b8effa/production-r1`，bootstrap 和 storage 私有，PHP 日志沿原位置 |
 | 实际 OMS 路由 | 宝塔 `39.105.55.78.conf` 与 `extension/39.105.55.78/oms-ir.conf` 配对；共享 Nginx、个人站、证书、ACME规则保留 |
 
 上述 Web / Backend 是运行提交，文档 HEAD、历史取证和外置检查工具各自记录。客户端当前模式、谱面来源与排行范围取[原生服务合同](../../../oms-server/dev_bridge_md/doc_md/mainline/client-native-services.md)，10 月 11 日服务配套取[当时发布](client-native-services-20261011.md)。直接登录与待交沿各自来源。旧 ppy API 为空且总开关为 false，开发客户端从 F 工作区用 VS Code 非调试验收。Windows 发行按下载页的公开版本读取。
 
 线上插件为 beatoraja 0.8.8／0.8.9、LR2oraja build11611350155、ED v0.4.0、OpenLR2 v260915 x86／x64。0.8.9 使用独立固定适配器，已核真实宿主子进程和隔离合成成绩。真实游玩、原生界面和玩法矩阵按[验收说明](../../../oms-server/oms-backend/adapters/ACCEPTANCE.md)登记。
+
+## 2026-12-15 谱面来源故障与身份核对
+
+北京时间 00:47:37 从 `0faaf5126a9c-6b5611031ac4` 切至 `e6c2a59e2657-258701b8effa`。[官网源码检查通过](https://github.com/ZDaMexy/oms-web/actions/runs/49338168793)。本机 `artifacts/maintenance-20261215/source-recovery-final-package/` 中运行包 74,687,036 B，SHA-256 `e4347b0e9b682af15ff8ebeffaac9449e9406a94268c669284388be34d38eaa3`。同库回退配置保存在 `/var/backups/oms-maintenance/oms-web-source-recovery-20261215/`。本次没有演练回退。
+
+- 公网 Edge 375 和 1360 像素下，打开指定 616、OMS 成绩来源和第 3 页的《Crisp Day》详情。切换前手选 Ginger Rush 会回第 1 页并重查榜单。切换后说明 616 暂不可用，保留重试。手选 Ginger Rush 后显示同包 11 个难度，MD5、SHA-256、来源范围和第 3 页均保留。各宽度只读取一次榜单和一次谱包详情，没有下载、写入或页面错误。
+- 616 首页、表目录、搜索和按 MD5 取谱均返回 502。单个来源失败时仍可能收到 200，网页逐源展示状态。隔离站另在 320、375 和 1360 像素核过重试、未知来源和只有散列冲突的响应。候选选择和无效筛选的返回值见[谱面 API](../../../oms-server/dev_bridge_md/doc_md/subline/oms-player-site/catalog-api.md#bms-详情与自动下载)。
+- 核对 9,789 个运行文件，保留上一版脚本。公网核过 8 个现用资源、2 个旧脚本、字体、26,983,684 B 的对应源码包及 6 个插件。双站证书与跳转、续期入口、个人主页正文、Nginx 和 Shiro 进程均未变。00:49:18 移除核过摘要的 24 个传输文件，根盘可用 29,552,832,512 B。
+- 00:47:06、00:47:55 两次固定维护备份均在 F 盘核过来源、摘要、解压、SQLite 完整性、外键与结构。业务库设备号和 inode 未变，schema 3、22 表。服务与三个定时器恢复运行。
 
 ## 2026-12-14 社区回复楼层
 
@@ -152,7 +161,7 @@ Laravel `13.35.0 → 13.41.0`，覆盖临时签名 URL 与进程并发修复。S
 
 操作前核实际 current、unit、manifest、运行时和同一业务库，再取得新鲜固定 helper 一致备份并完成 F 盘核验；暂停 timer 前保存其状态，等待在途备份结束。停止 Web / cache、主 IR / catalog 后，基于当前安全配置成对调整应用 / 缓存路径，核配置再切换，随后重启相关服务、清旧 OPcache、核双 health、页面资源和双站。保留当前数据，不回灌发布前 raw；失败如实保留停点。
 
-现行直接回退目标是 `d59f2a5fb4a2-96a057419dec`，配对配置取[当前切换收据](#2026-12-14-社区回复楼层)。`8db37aff126f-faa6c667cdb4` 是 12 月 12 日搜谱发布时的回退包。`0f28b6843fb2-b088396812a2` 仅是当晚第一轮切换的回退包，带旧 Web 依赖。`909f8ff7d4de-2a9db1bb8cd1` 是 11 月 26 日中午那次发布的历史回退目标。`909f8ff7d4de-c26b894f9f53` 是 11 月 24 日切换前的历史回退目标。`fb2493cd7027-6dddd07312e4` 是 11 月 19 日的急用回退版本，含旧 Web 依赖。固定 `d1f052b93a81-22b4ee54f237` 只用于维护。更早的 `824de121a686-494932756b74` 及其准备方式取[11 月 4 日收据](oms-player-services-20261104.md#生产发布)。回退保留已修复 Python / PHP、cache 启动依赖、Nginx 安全限制和 schema3；不能整份覆盖 10 月 8 日或 11 日旧配置。
+同库回退选[上表的上一应用](#当前来源与运行位置)，从同表当前运行包的切换收据取回配对配置。保留已修复的 Python / PHP、缓存启动依赖、Nginx 限制及 schema 3。固定维护包只运行维护任务。历史收据中的回退目标仅适用于当时的版本。当前回退包尚无本次谱面散列冲突修正，回退时复核官网与 Shiro 对冲突候选的处理。
 
 旧 OMS 缺 11 月 4 日新增的玩家 / 详情接口。联合回退必须先核[当前 Shiro 来源、v3 数据与恢复边界](../../../Shiro-Agent/doc_md/mainline/production.md#遗忘恢复与后续发布)，按实际兼容性安排消费者；11 月 4 日清晨的 `5a3b109` 只是当次配套目标，已冷迁出，不能直接作为以后新版 Shiro 的常规回退。无法证明当前数据和遗忘语义兼容时前向修复，不回灌旧认知。
 
@@ -198,7 +207,7 @@ Laravel `13.35.0 → 13.41.0`，覆盖临时签名 URL 与进程并发修复。S
 
 ## 运行与资源核对
 
-最近应用切换与公网核对取[12 月 14 日发布](#2026-12-14-社区回复楼层)，此前自动备份回读取[12 月 13 日自动备份复核](#2026-12-13-自动备份复核)。10 月 11 日安装、三次切换和 90 秒共载取[原生服务记录](client-native-services-20261011.md#资源与安全清理)。网页身份复用、一次下载解析、同键合并与图片 gzip 取[网络轮](network-service-review-20261011.md)的原日期证据。客户端内容按页请求、取消迟到结果，以 300 秒有界缓存支持阅读。谱包沿批准原站下载。全站 CPU、长期流量和数据增长仍按对应预算复核。
+最近应用切换与直接回退取[当前运行表](#当前来源与运行位置)，自动备份取[备份核对](#2026-12-13-自动备份复核)。10 月 11 日安装、三次切换和 90 秒共载取[原生服务记录](client-native-services-20261011.md#资源与安全清理)。网页身份复用、一次下载解析、同键合并与图片 gzip 取[网络轮](network-service-review-20261011.md)的原日期证据。客户端内容按页请求、取消迟到结果，以 300 秒有界缓存支持阅读。谱包沿批准原站下载。全站 CPU、长期流量和数据增长仍按对应预算复核。
 
 | 单元 | 固定预算和行为 |
 | --- | --- |
@@ -245,11 +254,11 @@ HTTP / PHP通过真实请求触发；不新增后台扫描、聊天、presence�
 
 ## 日备份与 F 盘外取
 
-最近固定备份取[12 月 14 日发布](#2026-12-14-社区回复楼层)，当晚首次发布盘量取[游客身份收据](#2026-12-14-游客身份与续期)。此前盘账沿 [11 月 22 日复核](#2026-11-22-只读运行复核)、[11 月 19 日安全维护](#2026-11-19-依赖安全维护)、[11 月 4 日发布清理](oms-player-services-20261104.md#云备份与发布清理)与[10 月 17 日分层归档](../../../oms-server/oms-backend/doc_md/other/netdisk-layout-20261017.md#清理收尾)分别读取。
+最近一对发布备份、切换后盘量和本机现行包见[当前运行包的切换收据](#当前来源与运行位置)。此前盘账沿 [11 月 22 日复核](#2026-11-22-只读运行复核)、[11 月 19 日安全维护](#2026-11-19-依赖安全维护)、[11 月 4 日发布清理](oms-player-services-20261104.md#云备份与发布清理)与[10 月 17 日分层归档](../../../oms-server/oms-backend/doc_md/other/netdisk-layout-20261017.md#清理收尾)分别读取。
 
-固定本地 timer 每日 04:15 CST 开始随机延迟至多 300 秒，`Persistent=true`。最近一对发布前后备份见 [12 月 14 日记录](#2026-12-14-社区回复楼层)。实际触发时间取 systemd 当时状态。
+固定本地 timer 每日 04:15 CST 开始随机延迟至多 300 秒，`Persistent=true`。实际触发时间取 systemd 当时状态。
 
-取用本机应用包时，现行包按[社区回复楼层收据](#2026-12-14-社区回复楼层)核对，直接回退包按[谱面来源与社区草稿收据](#2026-12-14-谱面来源与社区草稿)核对。历史的 [11 月 26 日接入包](beatoraja-089-20261126.md#生产发布)和 [11 月 24 日网页包](site-design-20261124.md#生产发布)保留各自的 F 盘收据。
+取用本机回退包时，按[上一应用](#当前来源与运行位置)对应的发布收据核对。历史的 [11 月 26 日接入包](beatoraja-089-20261126.md#生产发布)和 [11 月 24 日网页包](site-design-20261124.md#生产发布)保留各自的 F 盘收据。
 
 云端全备目录与新增对象的密文回读取[12 月 13 日复核](#2026-12-13-自动备份复核)，此前记录见[11 月 19 日收据](#2026-11-19-依赖安全维护)。两个云 timer 的首次启用及旧平铺总目录位置见[分层归档](../../../oms-server/oms-backend/doc_md/other/netdisk-layout-20261017.md#路径与恢复引用)，解密与异机重建见[全备说明](../../../oms-server/oms-backend/doc_md/other/full-backup-20261017.md#操作与恢复顺序)。本地每日快照保留七天，云端历史按全备收据留存。
 
@@ -281,7 +290,7 @@ HTTP / PHP通过真实请求触发；不新增后台扫描、聊天、presence�
 用户已暂缓 OMSIR 原账号现场验收。下方涉及原账号、密钥、成绩归属和旧待交的步骤供恢复该项验收后执行；公开页面、匿名读取和网页选谱交给桌面可独立核对。客户端验收状态见 [P1-F](../../../oms/doc_md/subline/P1-F/DEVELOPMENT_STATUS.md#当前阶段)。
 
 1. 普通浏览器打开首页并正常刷新，核新闻、菜单、桌面 / 窄屏，再到 `/download` 与 `/help` 按步骤进入游戏。公开发行仍为页面明确标注的20260626，开发工作区IR不冒充已发行能力。
-2. 从普通浏览器访问 `/beatmapsets?ruleset=bms`，核对 Ginger Rush / 616 的可用来源和推荐，按[选源记录](#2026-12-14-谱面来源与社区草稿)核对键型、手动选源与同包换难度后的 MD5。进入 [Pixeldrain 文件页](#2026-12-13-原站下载)时点击「Download」。把原包交给正常 OMS 窗口，记录默认难度。另按[开发版接线](../../../oms-server/dev_bridge_md/doc_md/subline/oms-player-site/constraints.md#客户端与网页入口)验收 `client-local-chart-link`，在对应模式先粘贴冲突链接，等待和零结果时按确认均应留在选歌。点清空后粘贴所选难度的网址，等选中后再确认，核对实际加载项的原文件散列。公开 Windows 包另按版本核对。mania 采用网页所选的 Sayobot sid / bid 对照桌面原谱。[12 月 12 日第二个难度的对照](#2026-12-12-搜谱与选难度)给出可复用的 PMS 和 mania 目标。12 月 10 日已验端内两张 Ginger 原谱与首跑所选 Sayobot 原生 mania 的首次下载、精确打开和整曲 Autoplay 结算，也验证了 Ginger 55 MB 原包和 Sayobot 混合包入库；当日 616 网关返回 502，开发版找谱页面提供手动换源。样本和验证方式取[原生合同](../../../oms-server/dev_bridge_md/doc_md/mainline/client-native-services.md#验证与未签收范围)。Windows 候选与公开下载分别查[客户端 P1-F](../../../oms/doc_md/subline/P1-F/DEVELOPMENT_STATUS.md)。
+2. 从普通浏览器访问 `/beatmapsets?ruleset=bms`，核对 Ginger Rush / 616 的可用来源和推荐，按[选源记录](#2026-12-14-谱面来源与社区草稿)核对键型、手动选源与同包换难度后的 MD5。按[来源失败后的恢复](#2026-12-15-谱面来源故障与身份核对)从第 3 页切换下载来源，核对榜单页、成绩来源与 SHA-256 保留。进入 [Pixeldrain 文件页](#2026-12-13-原站下载)时点击「Download」。把原包交给正常 OMS 窗口，记录默认难度。另按[开发版接线](../../../oms-server/dev_bridge_md/doc_md/subline/oms-player-site/constraints.md#客户端与网页入口)验收 `client-local-chart-link`，在对应模式先粘贴冲突链接，等待和零结果时按确认均应留在选歌。点清空后粘贴所选难度的网址，等选中后再确认，核对实际加载项的原文件散列。公开 Windows 包另按版本核对。mania 采用网页所选的 Sayobot sid / bid 对照桌面原谱。[12 月 12 日第二个难度的对照](#2026-12-12-搜谱与选难度)给出可复用的 PMS 和 mania 目标。12 月 10 日已验端内两张 Ginger 原谱与首跑所选 Sayobot 原生 mania 的首次下载、精确打开和整曲 Autoplay 结算，也验证了 Ginger 55 MB 原包和 Sayobot 混合包入库；当日 616 网关返回 502，开发版找谱页面提供手动换源。样本和验证方式取[原生合同](../../../oms-server/dev_bridge_md/doc_md/mainline/client-native-services.md#验证与未签收范围)。Windows 候选与公开下载分别查[客户端 P1-F](../../../oms/doc_md/subline/P1-F/DEVELOPMENT_STATUS.md)。
 3. `/account` 使用原OMS账号，检查我的记录、真实公开个人页、密钥一次展示 / 归属 / 撤销。不要提交密码或token作反馈；旧LR2IR同名账号不认领为OMS。
 4. `/ir` 先选难度表和表内难度，按字母 / 表内搜索找到曲目，再进入该单曲MD5榜；段位组合或缺失MD5只跳原表。按谱面选一个 / 多个 / 全部 / 空来源，比较分数、独立灯、人数、全局名次及跨页；参考混榜后主动收窄到真实存在的同条件。OMS原账号入口、个人页及选歌 / 本人记录中的实际谱面入口与网页同谱同范围对照。
 5. 用户在VS Code非调试启动F:\zdamexy-workspace\oms，按上方固定 OMSIR 来源在原窗口直接注册 / 登录，手动完整保存新局；匿名可主动查具体谱面公开榜，退出停止新局归属捕捉。断网、重启、原账号重登及旧官方origin待交补交核UUID不重造、归属不变，其他origin凭据 / 待交不转移。旧osu! API地址空 / 在线false保持。先导P先验OMS＋全量公开历史＋ED7K，再继续指定beatoraja / LR2oraja / ED / OpenLR2版本与完整玩法 / 架构矩阵，实际交分和宿主原生读榜逐格留证。
