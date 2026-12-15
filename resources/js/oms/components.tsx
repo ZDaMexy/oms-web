@@ -2,8 +2,8 @@ import { SearchFilter } from 'beatmaps/search-filter';
 import { Spinner } from 'components/spinner';
 import * as React from 'react';
 import { useApi } from './api';
-import { keys, sourceNames } from './page';
-import { Lamp, Ruleset, Source } from './types';
+import { keymodeLabel, keys, sourceNames } from './page';
+import { Chart, Lamp, Ruleset, Source } from './types';
 
 export function Status({ error, ready, retry }: { error?: string; ready: boolean; retry?: () => void }) {
   if (error != null) return <p role='alert' className='beatmapset-scoreboard__notice'>
@@ -13,6 +13,57 @@ export function Status({ error, ready, retry }: { error?: string; ready: boolean
   if (!ready) return <p className='beatmapset-scoreboard__notice' role='status'><Spinner /> 正在加载…</p>;
   return null;
 }
+
+interface DifficultyChoicesProps {
+  charts: Chart[];
+  summary?: React.ReactNode;
+  restored?: { text: string; scroll: number };
+  children: (charts: Chart[]) => React.ReactNode;
+}
+
+// Search only the original difficulties already loaded for this set.
+export function DifficultyChoices({ charts, summary, restored, children }: DifficultyChoicesProps) {
+  const [open, setOpen] = React.useState(restored != null);
+  const [text, setText] = React.useState(restored?.text ?? '');
+  const input = React.useRef<HTMLInputElement>(null);
+  const list = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    if (!open || !list.current) return;
+    const active = list.current.querySelector<HTMLElement>('[aria-current=true]');
+    if (active) list.current.scrollTop = active.offsetTop - (list.current.clientHeight - active.offsetHeight) / 2;
+    else list.current.scrollTop = restored?.text === text ? restored.scroll : 0;
+  }, [open, text]);
+
+  if (charts.length <= 3) return <>{children(charts)}</>;
+  const preview = summary == null && !open;
+  const query = text.trim().toLowerCase();
+  const terms = query.split(/\s+/);
+  const matches = query === '' ? charts : charts.filter(chart => {
+    const fields = [chart.title, chart.difficulty, chart.artist, keymodeLabel(chart.keymode)].join(' ').toLowerCase();
+    return terms.every(term => fields.includes(term)
+      || (term.length >= 8 && chart.md5?.startsWith(term))
+      || (chart.bid != null && term.replace(/^#/, '') === String(chart.bid)));
+  });
+
+  return <>
+    {preview && children(charts.slice(0, 2))}
+    <details className='difficulty-choices' open={open} onToggle={event => {
+      setOpen(event.currentTarget.open);
+      if (!event.currentTarget.open) setText('');
+    }}>
+      <summary>{summary ?? (open ? '收起难度' : `其余 ${charts.length - 2} 个难度`)}</summary>
+      <div className='difficulty-choices__search'>
+        <input ref={input} type='search' aria-label='在谱包内找难度' placeholder='搜难度、作者或键型' value={text} onChange={event => setText(event.target.value)} />
+        {text && <button type='button' aria-label='清空包内搜索' onClick={() => { setText(''); input.current!.focus(); }}>×</button>}
+        <span role='status'>{matches.length} / {charts.length}</span>
+      </div>
+      <div className='difficulty-choices__list u-fancy-scrollbar' ref={list}>
+        {matches.length === 0 ? <div className='difficulty-choices__empty'>谱包内没有匹配的难度</div> : children(preview ? matches.slice(2) : matches)}
+      </div>
+    </details>
+  </>;
+}
+
 export function Paginator({ page, limit, total, onPage }: { page: number; limit: number; total: number; onPage: (page: number) => void }) {
   const last = Math.max(1, Math.ceil(total / limit));
   if (page === 1 && last === 1) return null;

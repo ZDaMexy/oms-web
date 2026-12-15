@@ -277,9 +277,11 @@ function catalogDifficultyLinks() {
   const { renderToStaticMarkup } = require('react-dom/server');
   const page = {};
   const panel = {};
-  const modules = { react, 'oms/page': page, 'utils/css': { urlPresence: () => undefined }, 'utils/html': {} };
+  const modules = { react: { ...react, useLayoutEffect: react.useEffect }, 'oms/page': page, './page': page, 'oms/components': {},
+    'utils/css': { urlPresence: () => undefined }, 'utils/html': {} };
   const context = { URLSearchParams, require: name => modules[name] };
   vm.runInNewContext(compile('oms/page.ts'), { ...context, exports: page });
+  vm.runInNewContext(compile('oms/components.tsx'), { ...context, exports: modules['oms/components'] });
   vm.runInNewContext(compile('beatmapset-panel/index.tsx'), { ...context, exports: panel });
   const table = new URLSearchParams('table=normal2&level=&initial=S&q=a&limit=7&page=5');
   const board = new URL(page.difficultyTableUrl(table, 'a'.repeat(32)), 'https://example.test').searchParams;
@@ -288,7 +290,7 @@ function catalogDifficultyLinks() {
   board.set('page', '2');
   board.set('sources', 'oms');
   assert.equal(page.difficultyTableUrl(board), '/ir?' + table);
-  const render = beatmapset => renderToStaticMarkup(react.createElement(panel.default, { beatmapset }));
+  const render = (beatmapset, restored) => renderToStaticMarkup(react.createElement(panel.default, { beatmapset, restored }));
   const mania = render({ kind: 'mania-set', sid: 81, source: 'sayobot', detail_url: '/set', charts: [{ bid: 25 }, { bid: 27 }] });
   for (const bid of [25, 27]) {
     assert.ok(mania.includes(`href="/beatmaps?ruleset=mania&amp;sid=81&amp;bid=${bid}"`), 'Each difficulty must select its own bid');
@@ -313,6 +315,15 @@ function catalogDifficultyLinks() {
   assert.ok(named.includes('>Song [NORMAL]<'), 'Different key modes need no extra identifier');
   for (const prefix of ['cccccccc', 'dddddddd']) assert.ok(named.includes('Song [NORMAL] · MD5 ' + prefix));
   assert.ok(named.includes('>ANOTHER<'), 'Use the explicit difficulty if available');
+  assert.equal(named.match(/Song \[NORMAL\]/g).length, 3, 'A hash distinguishes names without repeating the same title');
+  const pack = { kind: 'bms-package', source: 'ginger', charts: [...unnamed,
+    { md5: '312a0bee' + '0'.repeat(24), title: 'Song [Grand Finale]', difficulty: 'final.bme', artist: 'xi / obj morio', keymode: 'bms_7k' }] };
+  for (const text of ['Grand Finale', 'MORIO 7K', 'final.bme', '312A0BEE']) {
+    const found = render(pack, { text, scroll: 0 });
+    assert.match(found, /Song \[Grand Finale\].*xi \/ obj morio · final.bme/);
+    assert.doesNotMatch(found, /Song \[NORMAL\]/);
+  }
+  assert.match(render(pack, { text: '3', scroll: 0 }), /谱包内没有匹配的难度/);
   const repeated = render({ kind: 'mania-set', sid: 81, source: 'sayobot', detail_url: '/set',
     charts: [25, 27].map(bid => ({ bid, title: 'Song', keymode: 'mania_4k', difficulty: 'Hard' })) });
   for (const bid of [25, 27]) assert.ok(repeated.includes('Hard · #' + bid));

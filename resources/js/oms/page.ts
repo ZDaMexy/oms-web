@@ -57,7 +57,9 @@ export function catalogChartUrl(chart: Chart, mode: Ruleset, sid: number | null,
   return chartUrl(chart.md5, mode, extras);
 }
 // Some archives identify charts by title and MD5 without a separate difficulty name.
-export function catalogChartNames(charts: Chart[]) {
+export function catalogChartLabels(charts: Chart[]) {
+  const mixedTitles = charts.some(chart => chart.title !== charts[0].title);
+  const mixedArtists = charts.some(chart => chart.artist !== charts[0].artist);
   const name = (chart: Chart) => chart.difficulty?.trim() || chart.title?.trim() || '难度名未知';
   const key = (chart: Chart) => JSON.stringify([name(chart), chart.keymode, chart.star_rating?.toFixed(2)]);
   const counts = new Map<string, number>();
@@ -67,10 +69,18 @@ export function catalogChartNames(charts: Chart[]) {
   }
 
   return (chart: Chart) => {
-    const label = name(chart);
-    if ((counts.get(key(chart)) ?? 0) < 2) return label;
-    if (chart.bid != null) return `${label} · #${chart.bid}`;
-    return chart.md5 == null ? label : `${label} · MD5 ${chart.md5.slice(0, 8)}…`;
+    let difficulty = name(chart);
+    const title = mixedTitles && chart.title?.trim();
+    const showTitle = title && title !== difficulty;
+    if ((counts.get(key(chart)) ?? 0) > 1) {
+      if (chart.bid != null) difficulty += ` · #${chart.bid}`;
+      else if (chart.md5 != null) difficulty += ` · MD5 ${chart.md5.slice(0, 8)}…`;
+    }
+
+    return {
+      name: showTitle ? title : difficulty,
+      note: [mixedArtists && chart.artist, showTitle && difficulty].filter(Boolean).join(' · '),
+    };
   };
 }
 

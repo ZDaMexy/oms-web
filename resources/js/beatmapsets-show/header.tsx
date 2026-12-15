@@ -4,7 +4,8 @@
 import { SearchFilter } from 'beatmaps/search-filter';
 import BigButton from 'components/big-button';
 import ClickToCopy from 'components/click-to-copy';
-import { catalogChartNames, catalogChartUrl, chartUrl, keymodeLabel, sourceNames } from 'oms/page';
+import { DifficultyChoices } from 'oms/components';
+import { catalogChartLabels, catalogChartUrl, chartUrl, keymodeLabel, sourceNames } from 'oms/page';
 import { bmsDownloadTarget, downloadBms, message } from 'oms/api';
 import { BmsDetail, Chart, IrChart, ManiaDetail } from 'oms/types';
 import * as React from 'react';
@@ -68,17 +69,21 @@ export default function Header({detail,md5,sha256,selectedSource,onSource,onRefr
     : catalogChartUrl({ ...chart, sha256: sha256 ?? chart.sha256 }, 'bms', null, selectedSource == null ? null : selected?.id);
   const cover=detail.ruleset==='bms'?candidate?.cover_url:detail.set.cover_url;
   const charts = detail.ruleset === 'bms' ? candidate?.charts : detail.set.charts;
-  const chartName = catalogChartNames(charts ?? []);
-  const difficultyLabel = (item: Chart) =>
-    `${chartName(item)} · ${keymodeLabel(item.keymode)}${item.star_rating == null ? '' : ' · ' + item.star_rating.toFixed(2) + '★（镜像）'}`;
+  const chartLabel = catalogChartLabels(charts ?? []);
+  const difficultyLabel = (item: Chart, full = false) => {
+    const { name, note } = chartLabel(item);
+    return <>{name} · {keymodeLabel(item.keymode)}{item.star_rating == null ? '' : ' · ' + item.star_rating.toFixed(2) + '★（镜像）'}
+      {full && note && <small className='difficulty-choices__note'>{note}</small>}
+    </>;
+  };
   const stats = chartStats(chart, detail.ruleset);
   const automatic='/api/ir/v1/catalog/bms/'+md5+'/download'+(sha256==null?'':'?'+new URLSearchParams({sha256}));
   const candidateTarget = candidate?.eligible ? bmsDownloadTarget(candidate.package.download_url) : null;
   const download = detail.ruleset === 'mania' ? detail.download.full_url : selectedSource == null && candidate?.eligible ? automatic : candidateTarget?.href;
-  const picker = <div className='beatmap-picker'>
-    {charts?.map((item, index) => {
+  const picker = (choices: Chart[]) => <div className='beatmap-picker'>
+    {choices.map((item, index) => {
       const href = catalogChartUrl(item, detail.ruleset, detail.ruleset === 'mania' ? detail.set.sid : null, selectedSource);
-      const label = difficultyLabel(item);
+      const label = difficultyLabel(item, true);
       if (href == null) return <span className='beatmap-picker__beatmap' key={index}>{label}</span>;
       const active = detail.ruleset === 'mania' ? String(item.bid) === selectedBid : item.md5 === md5;
       return <a className='beatmap-picker__beatmap' key={href} href={href} aria-current={active ? 'true' : undefined}
@@ -98,10 +103,10 @@ export default function Header({detail,md5,sha256,selectedSource,onSource,onRefr
     <div className='beatmapset-header__cover'>{cover!=null&&<div className='beatmapset-cover beatmapset-cover--full' style={{backgroundImage:`url("${cover}")`}}/>}</div>
     <div className='beatmapset-header__box beatmapset-header__box--main'>
       <div className='beatmapset-header__beatmap-picker-box'>
-        {charts != null && charts.length > 3 ? <details>
-          <summary>{chart == null ? '请选择难度' : difficultyLabel(chart)} · <span>共 {charts.length} 个难度</span></summary>
+        {charts != null && <DifficultyChoices key={selectedSource} charts={charts}
+          summary={<>{chart == null ? '请选择难度' : difficultyLabel(chart)} · <span>共 {charts.length} 个难度</span></>}>
           {picker}
-        </details> : picker}
+        </DifficultyChoices>}
       </div>
       <span className='beatmapset-header__details-text beatmapset-header__details-text--title'>{(detail.ruleset==='bms'?chart?.title:detail.set.title)??md5??'标题未知'}</span>
       <span className='beatmapset-header__details-text beatmapset-header__details-text--artist'>{(detail.ruleset==='bms'?chart?.artist:detail.set.artist)??'艺术家未知'}</span>

@@ -13,7 +13,9 @@ import { SearchFilter } from './search-filter';
 function rememberSong(event: React.MouseEvent<HTMLDivElement>) {
   if (!(event.target instanceof Element) || !event.target.closest('a:not([target])')) return;
   const row = event.currentTarget;
-  const song = { id: row.id, search: location.search, top: row.getBoundingClientRect().top, expanded: row.querySelector('details')?.open };
+  const open = row.querySelector('.difficulty-choices[open]');
+  const choices = open && { text: open.querySelector('input')!.value, scroll: open.querySelector('.difficulty-choices__list')!.scrollTop };
+  const song = { id: row.id, search: location.search, top: row.getBoundingClientRect().top, choices };
   history.replaceState({ ...history.state, song }, '');
 }
 
@@ -27,12 +29,11 @@ export function SearchContent({query,mode,update}:Props) {
   const unknownKeys = mode === 'bms' && source === '616';
   const unsupportedFilter = unknownKeys && !!keymode;
   const result=useApi<CatalogSearch>(unsupportedFilter ? null : '/api/ir/v1/catalog/search?'+params, undefined, 'public');
+  const song = history.state?.song;
   React.useLayoutEffect(() => {
-    const song = history.state?.song;
     if (result.data == null || song?.search !== location.search) return;
     const row = document.getElementById(song.id);
     if (row == null) return;
-    if (song.expanded) row.querySelector('details')?.setAttribute('open', '');
     window.scrollBy(0, row.getBoundingClientRect().top - song.top);
   }, [result.data]);
   const [text,setText]=React.useState(query.get('q')??'');
@@ -93,7 +94,7 @@ export function SearchContent({query,mode,update}:Props) {
             : keymode && result.data.total !== 0 ? '本页没有符合所选键型的谱面，可以切换键型再试。'
             : '没有找到谱面，可以换个关键词或来源再试。'}
         </div> : <div className='beatmapsets__items'>{result.data.items.map(set=><div className='beatmapsets__item' id={'set-' + set.id} key={set.id} onClickCapture={rememberSong}>
-          <BeatmapsetPanel beatmapset={set}/>
+          <BeatmapsetPanel beatmapset={set} restored={song?.search === location.search && song.id === 'set-' + set.id ? song.choices : undefined}/>
         </div>)}</div>}
         <div className='beatmapsets__paginator'>
           {result.data.total!=null?<Paginator page={result.data.page} total={result.data.total} limit={result.data.limit} onPage={value=>update({page:String(value)})}/>:

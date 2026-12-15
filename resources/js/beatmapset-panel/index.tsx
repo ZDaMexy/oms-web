@@ -1,22 +1,26 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the GNU Affero General Public License v3.0.
 // See the LICENCE file in the repository root for full licence text.
 
-import { CatalogSet } from 'oms/types';
-import { catalogChartNames, catalogChartUrl, keymodeLabel, sourceNames } from 'oms/page';
+import { DifficultyChoices } from 'oms/components';
+import { CatalogSet, Chart } from 'oms/types';
+import { catalogChartLabels, catalogChartUrl, keymodeLabel, sourceNames } from 'oms/page';
 import * as React from 'react';
 import { formatBytes } from 'utils/html';
 import { urlPresence } from 'utils/css';
 
-export default function BeatmapsetPanel({ beatmapset }: { beatmapset: CatalogSet }) {
+export default function BeatmapsetPanel({ beatmapset, restored }: { beatmapset: CatalogSet; restored?: { text: string; scroll: number } }) {
   const mode = beatmapset.kind === 'mania-set' ? 'mania' : 'bms';
   const detailUrl = catalogChartUrl(beatmapset.charts[0], mode, beatmapset.sid) ?? beatmapset.detail_url;
   const cover = <div className='beatmapset-cover beatmapset-cover--full' style={{ backgroundImage: urlPresence(beatmapset.cover_url) }} />;
-  const chartName = catalogChartNames(beatmapset.charts);
-  const difficulties = beatmapset.charts.map((chart, index) => {
+  const chartLabel = catalogChartLabels(beatmapset.charts);
+  const difficulties = (charts: Chart[]) => charts.map((chart, index) => {
     const href = catalogChartUrl(chart, mode, beatmapset.sid);
+    const { name, note } = chartLabel(chart);
     const label = <>
       <span className='beatmapset-panel__keymode'>{keymodeLabel(chart.keymode)}</span>
-      <span>{chartName(chart)}{chart.star_rating == null ? '' : ` · ${chart.star_rating.toFixed(2)}★（镜像）`}</span>
+      <span>{name}{chart.star_rating == null ? '' : ` · ${chart.star_rating.toFixed(2)}★（镜像）`}
+        {note && <small className='difficulty-choices__note'>{note}</small>}
+      </span>
     </>;
     return href == null
       ? <span className='beatmapset-panel__extra-item' key={index}>{label}</span>
@@ -44,13 +48,7 @@ export default function BeatmapsetPanel({ beatmapset }: { beatmapset: CatalogSet
       </div></div>
     </div>
     <div className='beatmapset-panel__difficulties'>
-      {difficulties.length <= 3 ? difficulties : <>
-        {difficulties.slice(0, 2)}
-        <details>
-          <summary>其余 {difficulties.length - 2} 个难度</summary>
-          {difficulties.slice(2)}
-        </details>
-      </>}
+      <DifficultyChoices charts={beatmapset.charts} restored={restored}>{difficulties}</DifficultyChoices>
     </div>
   </div>;
 }
