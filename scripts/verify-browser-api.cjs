@@ -293,6 +293,11 @@ function catalogDifficultyLinks() {
   for (const bid of [25, 27]) {
     assert.ok(mania.includes(`href="/beatmaps?ruleset=mania&amp;sid=81&amp;bid=${bid}"`), 'Each difficulty must select its own bid');
   }
+  const filtered = render({ kind: 'mania-set', sid: 2570112, source: 'sayobot', detail_url: '/beatmaps/?ruleset=mania&sid=2570112',
+    charts: [5719425, 5719426].map(bid => ({ bid, keymode: 'mania_7k' })) });
+  assert.equal(filtered.match(/href="\/beatmaps\?ruleset=mania&amp;sid=2570112&amp;bid=5719425"/g)?.length, 5,
+    'Cover, title, artist and info must open the first matching difficulty, not the first chart in the unfiltered set');
+  assert.ok(filtered.includes('href="/beatmaps?ruleset=mania&amp;sid=2570112&amp;bid=5719426"'));
   const md5 = 'a'.repeat(32);
   const sha256 = 'b'.repeat(64);
   const bms = render({ kind: 'bms-package', source: 'ginger', detail_url: '/set', charts: [{ md5, sha256 }] });

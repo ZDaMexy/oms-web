@@ -9,6 +9,7 @@ import { urlPresence } from 'utils/css';
 
 export default function BeatmapsetPanel({ beatmapset }: { beatmapset: CatalogSet }) {
   const mode = beatmapset.kind === 'mania-set' ? 'mania' : 'bms';
+  const detailUrl = catalogChartUrl(beatmapset.charts[0], mode, beatmapset.sid) ?? beatmapset.detail_url;
   const cover = <div className='beatmapset-cover beatmapset-cover--full' style={{ backgroundImage: urlPresence(beatmapset.cover_url) }} />;
   const chartName = catalogChartNames(beatmapset.charts);
   const difficulties = beatmapset.charts.map((chart, index) => {
@@ -22,15 +23,15 @@ export default function BeatmapsetPanel({ beatmapset }: { beatmapset: CatalogSet
       : <a className='beatmapset-panel__extra-item' key={href} href={href}>{label}</a>;
   });
   return <div className='beatmapset-panel beatmapset-panel--size-normal'>
-    <a className='beatmapset-panel__cover-container' href={beatmapset.detail_url} aria-label={beatmapset.title}>
+    <a className='beatmapset-panel__cover-container' href={detailUrl} aria-label={beatmapset.title}>
       <div className='beatmapset-panel__cover-col beatmapset-panel__cover-col--play'>{cover}</div>
       <div className='beatmapset-panel__cover-col beatmapset-panel__cover-col--info'>{cover}</div>
     </a>
     <div className='beatmapset-panel__content'>
       <div className='beatmapset-panel__play-container' />
       <div className='beatmapset-panel__info'>
-        <div className='beatmapset-panel__info-row beatmapset-panel__info-row--title'><a className='beatmapset-panel__main-link u-ellipsis-overflow' href={beatmapset.detail_url}>{beatmapset.title}</a></div>
-        <div className='beatmapset-panel__info-row beatmapset-panel__info-row--artist'><a className='beatmapset-panel__main-link u-ellipsis-overflow' href={beatmapset.detail_url}>{beatmapset.artist ?? '艺术家未知'}</a></div>
+        <div className='beatmapset-panel__info-row beatmapset-panel__info-row--title'><a className='beatmapset-panel__main-link u-ellipsis-overflow' href={detailUrl}>{beatmapset.title}</a></div>
+        <div className='beatmapset-panel__info-row beatmapset-panel__info-row--artist'><a className='beatmapset-panel__main-link u-ellipsis-overflow' href={detailUrl}>{beatmapset.artist ?? '艺术家未知'}</a></div>
         {beatmapset.creator != null && <div className='beatmapset-panel__info-row beatmapset-panel__info-row--mapper'><div className='u-ellipsis-overflow'>{beatmapset.creator}</div></div>}
         <div className='beatmapset-panel__info-row beatmapset-panel__info-row--stats'>
           <div className='beatmapset-panel__stats-item'>{sourceNames[beatmapset.source] ?? beatmapset.source}</div>
@@ -38,7 +39,7 @@ export default function BeatmapsetPanel({ beatmapset }: { beatmapset: CatalogSet
         </div>
       </div>
       <div className='beatmapset-panel__menu-container'><div className='beatmapset-panel__menu'>
-        <a className='beatmapset-panel__menu-item' href={beatmapset.detail_url} title='查看谱面'><span className='fas fa-info-circle' /></a>
+        <a className='beatmapset-panel__menu-item' href={detailUrl} title='查看谱面'><span className='fas fa-info-circle' /></a>
         {beatmapset.source_url != null && <a className='beatmapset-panel__menu-item' href={beatmapset.source_url} rel='noopener noreferrer' target='_blank' title='来源页面'><span className='fas fa-external-link-alt' /></a>}
       </div></div>
     </div>
