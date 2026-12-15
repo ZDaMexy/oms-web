@@ -172,7 +172,7 @@ class OmsController extends Controller
 
     public function ir(Request $request): View
     {
-        $context = $this->queryInput($request, ['q' => '', 'page' => 1, 'limit' => 20], [
+        $context = $this->queryInput($request, ['q' => '', 'page' => 1], [
             'q', 'page', 'limit', 'md5', 'sources', 'mode', 'condition', 'table', 'initial', 'level',
         ]);
         if (isset($context['md5'])) {

@@ -2,16 +2,27 @@
 // See the LICENCE file in the repository root for full licence text.
 
 .click-to-copy {
-  @top: click-to-copy;
+  &.btn-osu-big {
+    --bg: hsl(var(--hsl-b3));
+    --hover-bg: hsl(var(--hsl-b1));
+    --colour: hsl(var(--hsl-l1));
+    --hover-colour: white;
+  }
 
-  &__icon {
-    opacity: 0;
-    padding-left: 5px;
-    color: #999;
-    cursor: pointer;
+  &__manual {
+    flex-basis: 100%;
+    min-width: 0;
+    font-size: @font-size--normal;
 
-    .@{top}:hover & {
-      opacity: 1;
+    input {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+      padding: 8px;
+      background: hsl(var(--hsl-b6));
+      color: hsl(var(--hsl-l1));
+      border: 1px solid hsl(var(--hsl-h1));
+      .default-border-radius();
     }
   }
 }

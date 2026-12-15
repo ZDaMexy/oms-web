@@ -6,7 +6,6 @@ import 'jquery-pubsub.coffee';
 import '_classes/timeout.coffee';
 import 'osu-core-singleton';
 import 'main.coffee';
-import 'register-components';
 import { session } from 'oms/api';
 import 'oms/forms';
 

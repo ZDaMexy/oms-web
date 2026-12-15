@@ -1,5 +1,6 @@
 import { useApi } from 'oms/api';
 import { Paginator, Status } from 'oms/components';
+import { difficultyTableUrl } from 'oms/page';
 import { DifficultyTable, DifficultyTableChart, Page } from 'oms/types';
 import * as React from 'react';
 
@@ -29,6 +30,8 @@ export function IrSearchContent({ query, update, initial }: Props) {
   const page = query.get('page') ?? '1';
   const params = new URLSearchParams({ initial: letter, q, page });
   if (level != null) params.set('level', level);
+  const limit = query.get('limit');
+  if (limit != null) params.set('limit', limit);
   const sameScope = table === initial.context.table && letter === (initial.context.initial ?? '')
     && level === (initial.context.level ?? null) && q === (initial.context.q ?? '') && Number(page) === Number(initial.context.page ?? 1);
   const result = useApi<TablePage>(table == null ? null : '/ir/tables/' + encodeURIComponent(table) + '?' + params,
@@ -37,11 +40,7 @@ export function IrSearchContent({ query, update, initial }: Props) {
   React.useEffect(() => { setText(q); }, [q]);
   const selected = initial.difficulty_tables.tables.find(item => item.id === table);
   const levels = result.data?.levels ?? [];
-  const chartUrl = (md5: string) => {
-    const context = new URLSearchParams({ table: table!, md5 });
-    if (level != null) context.set('level', level);
-    return '/ir?' + context;
-  };
+  const chartUrl = (md5: string) => difficultyTableUrl(query, md5);
 
   return <>
     <div className='osu-page osu-page--beatmapsets-search-header'>
@@ -67,7 +66,7 @@ export function IrSearchContent({ query, update, initial }: Props) {
           if (value === q && page === '1') result.retry?.();
           else update({ q: value, page: '1' });
         }}>
-          <input aria-label='搜索表内曲目' type='search' maxLength={200} disabled={table == null} value={text} onChange={event => setText(event.target.value)} placeholder='在这张表中搜索曲名或作者'/>
+          <input aria-label='搜索表内曲目' type='search' maxLength={200} disabled={table == null} value={text} onChange={event => setText(event.target.value)} placeholder='曲名、作者或 MD5（至少前 8 位）'/>
           <button type='submit' disabled={table == null} aria-label='搜索表内曲目'><span className='fas fa-search'/></button>
         </form>
       </div>
@@ -98,7 +97,7 @@ export function IrSearchContent({ query, update, initial }: Props) {
                 </div>
               </React.Fragment>)}
             </div>
-            {result.data.items.length === 0 && <p className='difficulty-tables__empty'>{result.data.total === 0 ? '没有匹配曲目，可以换个难度、首字母或关键词。' : '本页没有曲目，请返回第一页。'}</p>}
+            {result.data.items.length === 0 && <p className='difficulty-tables__empty'>{result.data.total === 0 ? '没有匹配曲目，可以换个难度、首字母或关键词。' : '本页没有曲目。'}</p>}
             <Paginator page={result.data.page} total={result.data.total} limit={result.data.limit} onPage={value => update({ page: String(value) })}/>
           </>}
         </>}

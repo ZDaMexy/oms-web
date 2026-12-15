@@ -31,6 +31,8 @@ class OmsDifficultyTables
         $table = $this->table($context['table']);
         abort_unless($table['status'] === 'ok', 503);
         $query = trim($context['q'] ?? '');
+        // The chart picker shows eight hex digits to distinguish charts with identical names.
+        $md5Prefix = preg_match('/^[a-f0-9]{8,32}$/iD', $query) ? strtolower($query) : null;
         $initial = $context['initial'] ?? '';
         $page = (string) ($context['page'] ?? 1);
         $limit = (string) ($context['limit'] ?? 50);
@@ -72,7 +74,8 @@ class OmsDifficultyTables
             if ($filterLevel && $this->level($item['level']) !== $level) {
                 continue;
             }
-            if ($query !== '' && mb_stripos(($item['title'] ?? '').' '.($item['artist'] ?? '').' '.($item['md5'] ?? ''), $query) === false) {
+            if ($query !== '' && mb_stripos(($item['title'] ?? '').' '.($item['artist'] ?? ''), $query) === false
+                && ($md5Prefix === null || !str_starts_with($item['md5'] ?? '', $md5Prefix))) {
                 continue;
             }
             $initials[$item['initial']] = ($initials[$item['initial']] ?? 0) + 1;

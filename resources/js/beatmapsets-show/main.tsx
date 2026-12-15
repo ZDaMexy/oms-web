@@ -4,7 +4,7 @@
 import HeaderV4 from 'components/header-v4';
 import { useApi } from 'oms/api';
 import { Status } from 'oms/components';
-import { pageData, ruleset, useQuery } from 'oms/page';
+import { difficultyTableUrl, pageData, ruleset, useQuery } from 'oms/page';
 import { BmsDetail, DifficultyTable, DifficultyTableChart, IrChart, ManiaDetail, ManiaIdentity } from 'oms/types';
 import * as React from 'react';
 import Header, { IrHeader } from './header';
@@ -43,18 +43,13 @@ export default function Main(_props: {container:HTMLElement}) {
   const boardMode = irOnly && tableChart == null ? (query.has('ruleset') ? ruleset(query) : ir?.ruleset ?? mode) : mode;
   const mismatch = ir != null && (ir.chart?.md5 !== md5 || ir.ruleset !== boardMode);
   const showIr = irOnly || (mode === 'mania' && sid == null && explicitMd5 != null);
-  const tableQuery=new URLSearchParams();
-  if(initial.difficulty_table!=null) {
-    tableQuery.set('table',initial.difficulty_table.id);
-    const level=query.get('level');
-    if(level!=null) tableQuery.set('level',level);
-  }
+  const backUrl = initial.difficulty_table != null ? difficultyTableUrl(query) : irOnly ? '/ir' : '/beatmapsets';
   return <div className='osu-layout osu-layout--full'>
-    <HeaderV4 theme='beatmapset' links={[{title:irOnly?'谱面榜':'谱面',url:irOnly?'/ir'+(initial.difficulty_table==null?'':'?'+tableQuery):'/beatmapsets'},{title:'详情',url:location.pathname+location.search,active:true}]}/>
+    <HeaderV4 theme='beatmapset' links={[{title:irOnly?'谱面榜':'谱面',url:backUrl},{title:'详情',url:location.pathname+location.search,active:true}]}/>
     <div className='osu-page osu-page--generic-compact'>
       {showIr?tableChart!=null?<>
         <IrHeader detail={{ruleset:'bms',chart:{md5:tableChart.md5,sha256:null,title:tableChart.title,artist:tableChart.artist,difficulty:tableChart.level==null||tableChart.level===''?null:(initial.difficulty_table?.symbol??'')+tableChart.level}}}/>
-        <p className='difficulty-tables__provenance'>难度表 · {initial.difficulty_table!.name}</p>
+        <p className='difficulty-tables__provenance'><a href={backUrl}>返回难度表 · {initial.difficulty_table!.name}</a></p>
       </>:ir != null && !mismatch && <><IrHeader detail={ir}/><IrInfo detail={ir}/></>:
         <>{endpoint==null?<p>请从谱面列表选择一张谱面。</p>:<Status error={metadata.error} retry={metadata.retry} ready={detail!=null}/>}
           {detail!=null&&<><Header detail={detail} md5={md5} sha256={sha256} selectedSource={query.get('download_source')} onSource={source=>update({download_source:source}, false)} onRefresh={metadata.refresh}

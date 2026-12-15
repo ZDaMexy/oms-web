@@ -16,13 +16,23 @@ export function Status({ error, ready, retry }: { error?: string; ready: boolean
 export function Paginator({ page, limit, total, onPage }: { page: number; limit: number; total: number; onPage: (page: number) => void }) {
   const last = Math.max(1, Math.ceil(total / limit));
   if (page === 1 && last === 1) return null;
-  return <div className='pagination-v2'>
+  if (page > last) return <nav className='pagination-v2' aria-label='分页'>
+    <button type='button' className='pagination-v2__link pagination-v2__link--quick' onClick={() => onPage(last)}>返回第 {last} 页</button>
+  </nav>;
+  return <nav className='pagination-v2' aria-label='分页'>
     <button type='button' className='pagination-v2__link' disabled={page <= 1} onClick={() => onPage(1)}>第一页</button>
     <button type='button' className='pagination-v2__link' disabled={page <= 1} onClick={() => onPage(page - 1)}>上一页</button>
     <span className='pagination-v2__link pagination-v2__link--active'>{page} / {last}</span>
     <button type='button' className='pagination-v2__link' disabled={page >= last} onClick={() => onPage(page + 1)}>下一页</button>
     <button type='button' className='pagination-v2__link' disabled={page >= last} onClick={() => onPage(last)}>最后一页</button>
-  </div>;
+    {last > 3 && <form className='pagination-v2__jump' onSubmit={event => {
+      event.preventDefault();
+      onPage(Number(new FormData(event.currentTarget).get('page')));
+    }}>
+      <input type='number' inputMode='numeric' aria-label='页码' placeholder='页码' name='page' min={1} max={last} required />
+      <button type='submit' className='pagination-v2__link pagination-v2__link--quick'>跳转</button>
+    </form>}
+  </nav>;
 }
 export function ModeFilters({ mode, keymode, onChange }: { mode: Ruleset; keymode: string; onChange: (changes: Record<string, string | null>) => void }) {
   return <>

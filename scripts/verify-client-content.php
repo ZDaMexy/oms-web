@@ -186,6 +186,14 @@ try {
         }
     }
 
+    $ir = Dom\HTMLDocument::createFromString(getPage('/ir?table=normal&page=2')->getContent(), LIBXML_NOERROR, 'UTF-8');
+    $seed = json_decode($ir->getElementById('json-oms-page')->textContent, true, 32, JSON_THROW_ON_ERROR)['data']['table_list'];
+    $next = json_decode(getPage('/ir/tables/normal?page=2')->getContent(), true, 32, JSON_THROW_ON_ERROR);
+    check($seed === $next && $seed['limit'] === 50, 'Reloading a difficulty table must show the same page as navigation.');
+    $search = json_decode(getPage('/ir/tables/normal?q=3')->getContent(), true, 32, JSON_THROW_ON_ERROR);
+    check($search['items'] !== [] && array_all($search['items'], static fn (array $song) => str_contains($song['title'].' '.$song['artist'], '3')),
+        'A single digit must match the title or artist, not the MD5.');
+
     // Laravel resourcePath follows basePath; change it only after real page checks.
     // Config, routes, public assets, language and compiled-view paths are already loaded.
     $app->setBasePath($scratch);

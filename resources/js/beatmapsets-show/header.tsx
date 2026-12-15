@@ -3,6 +3,7 @@
 
 import { SearchFilter } from 'beatmaps/search-filter';
 import BigButton from 'components/big-button';
+import ClickToCopy from 'components/click-to-copy';
 import { catalogChartNames, catalogChartUrl, chartUrl, keymodeLabel, sourceNames } from 'oms/page';
 import { bmsDownloadTarget, downloadBms, message } from 'oms/api';
 import { BmsDetail, Chart, IrChart, ManiaDetail } from 'oms/types';
@@ -18,6 +19,10 @@ interface Props {
   onRefresh?: () => void;
   selectedBid: string | null;
   onBid: (bid: string) => void;
+}
+
+function copyChartLink(path: string | null) {
+  return path == null ? null : <ClickToCopy key={path} label='复制难度链接' value={new URL(path, location.origin).href} />;
 }
 
 function downloadSources(detail: BmsDetail) {
@@ -58,6 +63,9 @@ export default function Header({detail,md5,sha256,selectedSource,onSource,onRefr
     <button type='button' className='beatmapset-scoreboard__retry' onClick={onRefresh}>重试</button>;
   const downloadLabel = detail.ruleset === 'mania' ? 'Sayobot' : selectedSource == null ? '自动选择来源' : selected?.name ?? '未知来源';
   const chart=detail.ruleset==='bms'?detail.chart:detail.set.charts.find(item=>String(item.bid)===selectedBid);
+  const link = chart == null ? null : detail.ruleset === 'mania'
+    ? catalogChartUrl(chart, 'mania', detail.set.sid)
+    : catalogChartUrl({ ...chart, sha256: sha256 ?? chart.sha256 }, 'bms', null, selectedSource == null ? null : selected?.id);
   const cover=detail.ruleset==='bms'?candidate?.cover_url:detail.set.cover_url;
   const charts = detail.ruleset === 'bms' ? candidate?.charts : detail.set.charts;
   const chartName = catalogChartNames(charts ?? []);
@@ -113,6 +121,7 @@ export default function Header({detail,md5,sha256,selectedSource,onSource,onRefr
               .finally(()=>{if (!controller.signal.aborted) setDownloading(false);});
           }:undefined}}/>
         {detail.ruleset==='mania'&&<BigButton href={detail.download.novideo_url} modifiers='beatmapset-download' text='下载（无视频）' icon='fas fa-download' props={{'data-turbo':'false'}}/>}
+        {copyChartLink(link)}
       </div>
       {downloadError!=null&&<p role='alert' className='beatmapset-header__availability-info'>{downloadError}</p>}
       {detail.ruleset === 'bms' && !candidate?.eligible && <p role='status' className='beatmapset-header__availability-info'>
@@ -142,7 +151,10 @@ export function IrHeader({detail}:{detail:Pick<IrChart, 'chart' | 'ruleset'>}) {
       {chart.difficulty?.trim() && <div className='beatmapset-header__beatmap-picker-box'><span className='beatmapset-header__diff-name'>{chart.difficulty}</span></div>}
       <span className='beatmapset-header__details-text beatmapset-header__details-text--title'>{chart.title??'标题未知'}</span>
       <span className='beatmapset-header__details-text beatmapset-header__details-text--artist'>{chart.artist??'艺术家未知'}</span>
-      {detail.ruleset==='bms'&&<div className='beatmapset-header__buttons'><BigButton href={search} modifiers='beatmapset-download' text={{top:'查找谱包',bottom:'Ginger Rush / 616'}} icon='fas fa-search'/></div>}
+      <div className='beatmapset-header__buttons'>
+        {detail.ruleset==='bms'&&<BigButton href={search} modifiers='beatmapset-download' text={{top:'查找谱包',bottom:'Ginger Rush / 616'}} icon='fas fa-search'/>}
+        {copyChartLink(search)}
+      </div>
     </div>
   </div>;
 }

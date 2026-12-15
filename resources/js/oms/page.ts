@@ -33,6 +33,18 @@ export function ruleset(query: URLSearchParams): Ruleset { return query.get('rul
 export function chartUrl(md5: string, mode: Ruleset, extras: Record<string, string> = {}) {
   return '/beatmaps?' + new URLSearchParams({ ruleset: mode, md5, ...extras });
 }
+// The chart's score page and the difficulty table's page are independent.
+export function difficultyTableUrl(query: URLSearchParams, md5?: string) {
+  const params = new URLSearchParams();
+  for (const key of ['table', 'level', 'initial', 'q', 'limit']) {
+    const value = query.get(key);
+    if (value != null) params.set(key, value);
+  }
+  const page = query.get(md5 == null ? 'table_page' : 'page');
+  if (page != null && page !== '1') params.set(md5 == null ? 'page' : 'table_page', page);
+  if (md5 != null) params.set('md5', md5);
+  return '/ir?' + params;
+}
 export function catalogChartUrl(chart: Chart, mode: Ruleset, sid: number | null, downloadSource: string | null = null) {
   if (mode === 'mania') {
     if (sid == null || chart.bid == null) return null;

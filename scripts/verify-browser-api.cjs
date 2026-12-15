@@ -281,6 +281,13 @@ function catalogDifficultyLinks() {
   const context = { URLSearchParams, require: name => modules[name] };
   vm.runInNewContext(compile('oms/page.ts'), { ...context, exports: page });
   vm.runInNewContext(compile('beatmapset-panel/index.tsx'), { ...context, exports: panel });
+  const table = new URLSearchParams('table=normal2&level=&initial=S&q=a&limit=7&page=5');
+  const board = new URL(page.difficultyTableUrl(table, 'a'.repeat(32)), 'https://example.test').searchParams;
+  assert.equal(board.get('table_page'), '5');
+  assert.equal(board.has('page'), false);
+  board.set('page', '2');
+  board.set('sources', 'oms');
+  assert.equal(page.difficultyTableUrl(board), '/ir?' + table);
   const render = beatmapset => renderToStaticMarkup(react.createElement(panel.default, { beatmapset }));
   const mania = render({ kind: 'mania-set', sid: 81, source: 'sayobot', detail_url: '/set', charts: [{ bid: 25 }, { bid: 27 }] });
   for (const bid of [25, 27]) {
@@ -336,10 +343,11 @@ function catalogDifficultyLinks() {
   modules['utils/css'].classWithModifiers = name => name;
   modules['components/big-button'] = { default: ({ disabled, href, text }) =>
     react.createElement('button', { disabled }, disabled ? 'no download' : href, text.bottom) };
+  modules['components/click-to-copy'] = { default: ({ value }) => value };
   modules['oms/api'] = browser().api;
   modules['./stats'] = stats;
   vm.runInNewContext(compile('beatmaps/search-filter.tsx'), { ...context, exports: modules['beatmaps/search-filter'] });
-  vm.runInNewContext(compile('beatmapsets-show/header.tsx'), { ...context, exports: header });
+  vm.runInNewContext(compile('beatmapsets-show/header.tsx'), { ...context, URL, location: { origin: 'https://example.test' }, exports: header });
   const chart = { md5, sha256, title: 'Song', keymode: 'bms_7k' };
   const ginger = { source: 'ginger', charts: [chart], chart, eligible: true, package: { download_url: 'https://gingerrush.com/song.zip' } };
   const detail = { ruleset: 'bms', chart, recommended_source: 'ginger', candidates: [ginger],
@@ -354,6 +362,8 @@ function catalogDifficultyLinks() {
   assert.match(show('__proto__'), /指定的下载来源不可用/);
   assert.doesNotMatch(show('__proto__'), /song\.zip|\/download|__proto__/);
   assert.match(show('ginger'), /gingerrush\.com\/song\.zip/);
+  assert.ok(show('ginger').includes(`https://example.test/beatmaps?ruleset=bms&amp;md5=${md5}&amp;sha256=${sha256}&amp;download_source=ginger`));
+  assert.doesNotMatch(show(null), /download_source/);
   assert.match(show(null), /catalog\/bms\/.+\/download/);
   assert.match(show(null), /<details>.*来源状态.*重试.*<\/details>/);
   assert.equal(failed.match(/重试/g).length, 1);
