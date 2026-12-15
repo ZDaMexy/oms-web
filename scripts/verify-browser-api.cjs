@@ -319,11 +319,11 @@ function catalogDifficultyLinks() {
   const pack = { kind: 'bms-package', source: 'ginger', charts: [...unnamed,
     { md5: '312a0bee' + '0'.repeat(24), title: 'Song [Grand Finale]', difficulty: 'final.bme', artist: 'xi / obj morio', keymode: 'bms_7k' }] };
   for (const text of ['Grand Finale', 'MORIO 7K', 'final.bme', '312A0BEE']) {
-    const found = render(pack, { text, scroll: 0 });
+    const found = render(pack, text);
     assert.match(found, /Song \[Grand Finale\].*xi \/ obj morio · final.bme/);
     assert.doesNotMatch(found, /Song \[NORMAL\]/);
   }
-  assert.match(render(pack, { text: '3', scroll: 0 }), /谱包内没有匹配的难度/);
+  assert.match(render(pack, '3'), /谱包内没有匹配的难度/);
   const repeated = render({ kind: 'mania-set', sid: 81, source: 'sayobot', detail_url: '/set',
     charts: [25, 27].map(bid => ({ bid, title: 'Song', keymode: 'mania_4k', difficulty: 'Hard' })) });
   for (const bid of [25, 27]) assert.ok(repeated.includes('Hard · #' + bid));

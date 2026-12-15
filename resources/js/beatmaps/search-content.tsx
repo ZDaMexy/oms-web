@@ -6,16 +6,20 @@ import { useApi } from 'oms/api';
 import { Paginator, Status } from 'oms/components';
 import { chartUrl, keys, sourceNames } from 'oms/page';
 import { CatalogSearch, Ruleset } from 'oms/types';
+import core from 'osu-core-singleton';
 import * as React from 'react';
 import { SearchFilter } from './search-filter';
 
-// The list arrives after Turbo has restored the page. Keep the clicked song in view on Back.
-function rememberSong(event: React.MouseEvent<HTMLDivElement>) {
+// Reuse just the public page we left. On Back the source may still be resolving the chart.
+let previousPage: { search: string; data: CatalogSearch } | undefined;
+
+function rememberSong(event: React.MouseEvent<HTMLDivElement>, data: CatalogSearch) {
   if (!(event.target instanceof Element) || !event.target.closest('a:not([target])')) return;
   const row = event.currentTarget;
   const open = row.querySelector('.difficulty-choices[open]');
   const choices = open && { text: open.querySelector('input')!.value, scroll: open.querySelector('.difficulty-choices__list')!.scrollTop };
   const song = { id: row.id, search: location.search, top: row.getBoundingClientRect().top, choices };
+  previousPage = { search: song.search, data };
   history.replaceState({ ...history.state, song }, '');
 }
 
@@ -28,13 +32,18 @@ export function SearchContent({query,mode,update}:Props) {
   if(keymode) params.set('keys',mode==='mania'?keymode.replace('mania_','').replace('k',''):keymode);
   const unknownKeys = mode === 'bms' && source === '616';
   const unsupportedFilter = unknownKeys && !!keymode;
-  const result=useApi<CatalogSearch>(unsupportedFilter ? null : '/api/ir/v1/catalog/search?'+params, undefined, 'public');
   const song = history.state?.song;
+  const initial = song?.search === location.search && previousPage?.search === location.search ? previousPage.data : undefined;
+  const result=useApi<CatalogSearch>(unsupportedFilter ? null : '/api/ir/v1/catalog/search?'+params, initial, 'public');
   React.useLayoutEffect(() => {
     if (result.data == null || song?.search !== location.search) return;
-    const row = document.getElementById(song.id);
-    if (row == null) return;
-    window.scrollBy(0, row.getBoundingClientRect().top - song.top);
+    return core.reactTurbolinks.runAfterPageLoad(() => {
+      const row = document.getElementById(song.id);
+      if (row == null) return;
+      const list = row.querySelector('.difficulty-choices__list');
+      if (list && song.choices) list.scrollTop = song.choices.scroll;
+      window.scrollBy(0, row.getBoundingClientRect().top - song.top);
+    });
   }, [result.data]);
   const [text,setText]=React.useState(query.get('q')??'');
   React.useEffect(() => { setText(query.get('q') ?? ''); }, [query.get('q')]);
@@ -47,7 +56,7 @@ export function SearchContent({query,mode,update}:Props) {
       if (sid > BigInt(0) && sid <= BigInt(2147483647)) { Turbo.visit('/beatmaps?' + new URLSearchParams({ ruleset: mode, sid: sid.toString() })); return; }
     }
     if (value === params.get('q') && page === '1' && params.get('cursor') === '0') {
-      result.retry?.();
+      (result.retry ?? result.refresh)?.();
       return;
     }
     update({q:value,cursor:'0',page:'1'});
@@ -93,8 +102,8 @@ export function SearchContent({query,mode,update}:Props) {
           {result.data.has_more ? '本页没有匹配的谱面，可以继续查看下一页。'
             : keymode && result.data.total !== 0 ? '本页没有符合所选键型的谱面，可以切换键型再试。'
             : '没有找到谱面，可以换个关键词或来源再试。'}
-        </div> : <div className='beatmapsets__items'>{result.data.items.map(set=><div className='beatmapsets__item' id={'set-' + set.id} key={set.id} onClickCapture={rememberSong}>
-          <BeatmapsetPanel beatmapset={set} restored={song?.search === location.search && song.id === 'set-' + set.id ? song.choices : undefined}/>
+        </div> : <div className='beatmapsets__items'>{result.data.items.map(set=><div className='beatmapsets__item' id={'set-' + set.id} key={set.id} onClickCapture={event=>rememberSong(event,result.data!)}>
+          <BeatmapsetPanel beatmapset={set} restored={song?.search === location.search && song.id === 'set-' + set.id ? song.choices?.text : undefined}/>
         </div>)}</div>}
         <div className='beatmapsets__paginator'>
           {result.data.total!=null?<Paginator page={result.data.page} total={result.data.total} limit={result.data.limit} onPage={value=>update({page:String(value)})}/>:

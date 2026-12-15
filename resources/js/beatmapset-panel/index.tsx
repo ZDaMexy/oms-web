@@ -8,7 +8,7 @@ import * as React from 'react';
 import { formatBytes } from 'utils/html';
 import { urlPresence } from 'utils/css';
 
-export default function BeatmapsetPanel({ beatmapset, restored }: { beatmapset: CatalogSet; restored?: { text: string; scroll: number } }) {
+export default function BeatmapsetPanel({ beatmapset, restored }: { beatmapset: CatalogSet; restored?: string }) {
   const mode = beatmapset.kind === 'mania-set' ? 'mania' : 'bms';
   const detailUrl = catalogChartUrl(beatmapset.charts[0], mode, beatmapset.sid) ?? beatmapset.detail_url;
   const cover = <div className='beatmapset-cover beatmapset-cover--full' style={{ backgroundImage: urlPresence(beatmapset.cover_url) }} />;

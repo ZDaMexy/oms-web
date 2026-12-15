@@ -17,21 +17,21 @@ export function Status({ error, ready, retry }: { error?: string; ready: boolean
 interface DifficultyChoicesProps {
   charts: Chart[];
   summary?: React.ReactNode;
-  restored?: { text: string; scroll: number };
+  restored?: string;
   children: (charts: Chart[]) => React.ReactNode;
 }
 
 // Search only the original difficulties already loaded for this set.
 export function DifficultyChoices({ charts, summary, restored, children }: DifficultyChoicesProps) {
   const [open, setOpen] = React.useState(restored != null);
-  const [text, setText] = React.useState(restored?.text ?? '');
+  const [text, setText] = React.useState(restored ?? '');
   const input = React.useRef<HTMLInputElement>(null);
   const list = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     if (!open || !list.current) return;
     const active = list.current.querySelector<HTMLElement>('[aria-current=true]');
     if (active) list.current.scrollTop = active.offsetTop - (list.current.clientHeight - active.offsetHeight) / 2;
-    else list.current.scrollTop = restored?.text === text ? restored.scroll : 0;
+    else list.current.scrollTop = 0;
   }, [open, text]);
 
   if (charts.length <= 3) return <>{children(charts)}</>;
