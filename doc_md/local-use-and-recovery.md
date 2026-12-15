@@ -116,6 +116,7 @@ wsl -d oms-web-dev --cd /mnt/f/zdamexy-workspace/websites/oms-web -- bash build.
 | --- | --- |
 | `/`、`/news`、新闻固定地址 | 首页有真实新闻与实际入口；文章、返回首页、导航和窄屏菜单正常；普通刷新能取得新页面 |
 | `/download`、`/help` | 公开发行、启动/添加谱库步骤与开发状态准确；旧 `/#download` 能到独立下载页 |
+| [长谱包与后退](production-maintenance.md#2026-12-15-谱包内搜索与连续查谱) | 筛选 7K 后展开《FREEDOM DiVE》，搜难度、作者或文件名。核对输入不发请求，点开一张后返回，关键词、原页和位置恢复。另从 mania 第二页连续进出两张详情，确认列表只查一次。再立即搜另一首，核对无需重试。主动提交相同条件应重新读取 |
 | `/beatmapsets?ruleset=bms` | 从 Ginger Rush 带 PMS 筛选切到 616，关键词保留且不发键型，返回恢复 PMS。旧链接同时指定 616 与键型时需主动清除。手选下载来源再换同包难度，核对新散列、保留的来源和自动选源。点「复制难度链接」，核对 MD5、可用的 SHA-256 和手选来源。浏览器禁用剪贴板时核对手动复制。下载原包并添加到 OMS 后确认实际谱面 |
 | `/beatmapsets?ruleset=mania` | 使用 Sayobot 查询真实 mania 集合、详情和实际下载。切换难度后复制链接，核对 sid 和新 bid。混合包只导入原生 mania，缺失原 `.osu` MD5 时不伪关联榜单 |
 | `/ir?table=normal2`、单曲谱面榜 | 直达和刷新每页默认 50 首，翻页接第 51 首。再带 `limit=7&initial=S&q=a&page=2`，进单曲榜后 `table_page=2`，成绩从首页开始。返回保留筛选、页长和页码。试跳页、越界返回末页与零结果。搜「3」只匹配标题或作者，MD5 可用前 8 位或完整值 |
